@@ -34,8 +34,22 @@ band, and the original file downloads back out.
 - **Cipher:** ChaCha20-Poly1305 AEAD provides authenticated encryption, so tampered ciphertext is
   rejected rather than silently decrypted.
 - **Fully client-side:** encryption happens entirely in your browser. The generated
-  `SelfDecrypt.html` embeds the ciphertext and the decryption code inline and makes **zero network
-  requests**, decryption also runs entirely in the recipient's browser.
+  `SelfDecrypt.html` embeds the ciphertext inline and makes **zero network requests**, decryption
+  also runs entirely in the recipient's browser.
+- **Self-cloning:** there is only one app. On load it looks for an embedded
+  `<script type="application/json" id="payload">` holding `{ filename, ciphertext }`. If it finds
+  one it shows the decrypt UI, otherwise it shows the encrypt UI. Encrypting a file serializes the
+  page's own HTML (payload stripped first) and inserts a fresh payload block before `</body>`, so
+  every generated file is a full copy of the tool. The `<` character is JSON-escaped to `\u003c`, so
+  an adversarial filename can never break out of the payload script tag.
+- **Mode toggle and blank copy:** because each generated file is the whole app, a payload-bearing
+  clone can switch to encrypt mode ("Encrypt a file instead") and back, and the encrypt UI offers a
+  "Download blank copy of this app" link that saves a payload-free `SelfDecrypt-app.html` for offline
+  self-distribution.
+- **Dev parity:** the production build inlines everything into one file, so a built page can clone
+  itself directly. `npm run dev` serves un-inlined scripts, so a dev-only `/__self.html` middleware
+  runs the single-file build in-process and hands it back, letting `npm run dev` produce working
+  clones too.
 
 ## Usage
 
