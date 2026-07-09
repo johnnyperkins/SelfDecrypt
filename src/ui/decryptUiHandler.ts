@@ -1,5 +1,11 @@
 import { decryptFile } from '../services/encryptionService'
-import { clearError, initiateDownload, showError } from '../utils/dom'
+import {
+  clearError,
+  clearStatus,
+  initiateDownload,
+  showError,
+  showStatus,
+} from '../utils/dom'
 import { base64ToUint8Array } from '../utils/encoding'
 import { withButtonLoading } from './withButtonLoading'
 
@@ -19,6 +25,7 @@ export const createDecryptHandler =
   }: DecryptHandlerOptions) =>
   async () => {
     clearError()
+    clearStatus()
 
     const decryptPassword = decryptPasswordInput.value
     if (!decryptPassword) {
@@ -39,6 +46,7 @@ export const createDecryptHandler =
         if (decryptResult.success) {
           initiateDownload(decryptResult.value, originalFilename)
           decryptPasswordInput.value = ''
+          showStatus('Decrypted — download started')
         } else {
           showError('Decryption failed. Incorrect password or corrupted file')
         }

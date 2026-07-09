@@ -39,6 +39,8 @@ export const getEncryptPageElements = () => ({
   fileInput: getRequiredElement<HTMLInputElement>('fileInput'),
   passwordInput: getRequiredElement<HTMLInputElement>('passwordInput'),
   encryptButton: getRequiredElement<HTMLButtonElement>('encryptButton'),
+  selectedFileInfo:
+    getRequiredElement<HTMLParagraphElement>('selectedFileInfo'),
   downloadLinkContainer: getRequiredElement<HTMLDivElement>(
     'downloadLinkContainer',
   ),
@@ -50,16 +52,40 @@ export const getDecryptPageElements = () => ({
   decryptButton: getRequiredElement<HTMLButtonElement>('decryptButton'),
 })
 
-export const showError = (message: string): void => {
-  const errorMessage = getRequiredElement<HTMLParagraphElement>('errorMessage')
-  errorMessage.textContent = message
-  errorMessage.hidden = false
+const showMessage = (id: string, message: string): void => {
+  const element = getRequiredElement<HTMLParagraphElement>(id)
+  element.textContent = message
+  element.hidden = false
 }
 
-export const clearError = (): void => {
-  const errorMessage = getRequiredElement<HTMLParagraphElement>('errorMessage')
-  errorMessage.textContent = ''
-  errorMessage.hidden = true
+const clearMessage = (id: string): void => {
+  const element = getRequiredElement<HTMLParagraphElement>(id)
+  element.textContent = ''
+  element.hidden = true
+}
+
+export const showError = (message: string): void =>
+  showMessage('errorMessage', message)
+
+export const clearError = (): void => clearMessage('errorMessage')
+
+export const showStatus = (message: string): void =>
+  showMessage('statusMessage', message)
+
+export const clearStatus = (): void => clearMessage('statusMessage')
+
+export const formatFileSize = (bytes: number): string => {
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let size = bytes / 1024
+  let unitIndex = 0
+  while (size >= 1024 && unitIndex < units.length - 1) {
+    size /= 1024
+    unitIndex++
+  }
+  return `${size.toFixed(1)} ${units[unitIndex]}`
 }
 
 export type ButtonLoadingTexts = { idle: string; loading: string }

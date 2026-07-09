@@ -2,10 +2,12 @@
   <h1>🔒⚡ Encrypt Your File ⚡🔒</h1>
 
   <input type="file" id="fileInput">
+  <p id="selectedFileInfo" hidden></p>
   <input type="password" id="passwordInput" placeholder="Enter Password">
   <button id="encryptButton">Encrypt File</button>
 
   <p id="errorMessage" class="error" hidden></p>
+  <p id="statusMessage" class="status" hidden></p>
 
   <div id="downloadLinkContainer" style="display: none;">
     <a id="downloadLink" download="SelfDecrypt.html">Download Self Decrypting HTML</a>

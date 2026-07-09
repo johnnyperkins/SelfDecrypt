@@ -23,6 +23,10 @@ body {
   color: #e53935;
 }
 
+.status {
+  color: #43a047;
+}
+
 @media (prefers-color-scheme: light) {
   :root {
     color: #213547;

@@ -6,13 +6,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const base64Ciphertext = window.base64Ciphertext
   const originalFilename = window.originalFilename
 
-  decryptButton.addEventListener(
-    'click',
-    createDecryptHandler({
-      decryptPasswordInput,
-      decryptButton,
-      base64Ciphertext,
-      originalFilename,
-    }),
-  )
+  const handleDecrypt = createDecryptHandler({
+    decryptPasswordInput,
+    decryptButton,
+    base64Ciphertext,
+    originalFilename,
+  })
+
+  decryptButton.addEventListener('click', handleDecrypt)
+
+  decryptPasswordInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      handleDecrypt()
+    }
+  })
+
+  decryptPasswordInput.focus()
 })
