@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { uint8ArrayToBase64, base64ToUint8Array } from './encoding'
+import { describe, expect, it } from 'vitest'
+import { base64ToUint8Array, uint8ArrayToBase64 } from './encoding'
 
 describe('uint8ArrayToBase64', () => {
   it('converts a Uint8Array to a valid base64 string', () => {

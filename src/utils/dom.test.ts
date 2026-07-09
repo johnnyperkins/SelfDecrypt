@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  initiateDownload,
+  clearError,
   createDownloadLink,
   getRequiredElement,
+  initiateDownload,
   setButtonLoading,
   showError,
-  clearError,
 } from './dom'
 
 describe('DOM Utils', () => {

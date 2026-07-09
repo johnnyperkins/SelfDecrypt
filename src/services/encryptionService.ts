@@ -1,4 +1,4 @@
-import { Encrypter, Decrypter } from 'age-encryption'
+import { Decrypter, Encrypter } from 'age-encryption'
 
 export enum EncryptionError {
   EncryptionFailed = 'EncryptionFailed',

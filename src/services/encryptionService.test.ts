@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest'
-import { encryptFile, decryptFile, EncryptionError } from './encryptionService'
+import { describe, expect, it } from 'vitest'
+import { EncryptionError, decryptFile, encryptFile } from './encryptionService'
 import type {
-  EncryptionResultSuccess,
   EncryptionResultFailure,
+  EncryptionResultSuccess,
 } from './encryptionService'
 
 const createMockFile = (content: string): File => {
