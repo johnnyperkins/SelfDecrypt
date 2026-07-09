@@ -8,11 +8,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   decryptButton.addEventListener(
     'click',
-    createDecryptHandler(
+    createDecryptHandler({
       decryptPasswordInput,
       decryptButton,
       base64Ciphertext,
       originalFilename,
-    ),
+    }),
   )
 })

@@ -1,58 +1,68 @@
 import { encryptFile } from '../services/encryptionService'
-import { createDownloadLink, setEncryptButtonLoading } from '../utils/dom'
-import { bufferToBase64 } from '../utils/encoding'
+import { clearError, createDownloadLink, showError } from '../utils/dom'
+import { uint8ArrayToBase64 } from '../utils/encoding'
 import { hydrateTemplate } from '../utils/template'
-import { delay } from '../utils/async'
+import { withButtonLoading } from './withButtonLoading'
 
 import decryptScripts from '../injectedScripts/decrypt-bundle.js?raw'
 import decryptTemplate from '../templates/decryptTemplate.html?raw'
 import styles from '../style.css?raw'
 
+type EncryptHandlerOptions = {
+  fileInput: HTMLInputElement
+  passwordInput: HTMLInputElement
+  downloadLinkContainer: HTMLDivElement
+  downloadLink: HTMLAnchorElement
+  encryptButton: HTMLButtonElement
+}
+
 export const createEncryptHandler =
-  (
-    fileInput: HTMLInputElement,
-    passwordInput: HTMLInputElement,
-    downloadLinkContainer: HTMLDivElement,
-    downloadLink: HTMLAnchorElement,
-    encryptButton: HTMLButtonElement,
-  ) =>
+  ({
+    fileInput,
+    passwordInput,
+    downloadLinkContainer,
+    downloadLink,
+    encryptButton,
+  }: EncryptHandlerOptions) =>
   async () => {
+    clearError()
+
     const file = fileInput.files?.[0]
     const password = passwordInput.value
 
     if (!file || !password) {
-      alert('Please select a file and enter a password')
+      showError('Please select a file and enter a password')
       return
     }
 
-    setEncryptButtonLoading(encryptButton, true)
-    await delay()
+    await withButtonLoading(
+      encryptButton,
+      { idle: 'Encrypt File', loading: 'Encrypting...' },
+      async () => {
+        const encryptResult = await encryptFile(file, password)
 
-    const encryptResult = await encryptFile(file, password)
+        if (!encryptResult.success) {
+          showError('Encryption failed. See console for details')
+          return
+        }
 
-    setEncryptButtonLoading(encryptButton, false)
+        const encryptResultBase64 = uint8ArrayToBase64(encryptResult.value)
 
-    if (!encryptResult.success) {
-      console.error('Encryption error:', encryptResult.error)
-      alert('Encryption failed. See console for details')
-      return
-    }
+        const hydratedTemplate = hydrateTemplate(decryptTemplate, {
+          REPLACE_WITH_SCRIPT_BUNDLE: decryptScripts,
+          REPLACE_WITH_STYLES: `<style>${styles}</style>`,
+          REPLACE_WITH_ORIGINAL_FILENAME: file.name,
+          REPLACE_WITH_ENCRYPTED_DATA: encryptResultBase64,
+        })
 
-    const encryptResultBase64 = bufferToBase64(encryptResult.value.buffer)
+        createDownloadLink(
+          hydratedTemplate,
+          'SelfDecrypt.html',
+          downloadLink,
+          downloadLinkContainer,
+        )
 
-    const hydratedTemplate = hydrateTemplate(decryptTemplate, {
-      REPLACE_WITH_SCRIPT_BUNDLE: decryptScripts,
-      REPLACE_WITH_STYLES: `<style>${styles}</style>`,
-      REPLACE_WITH_ORIGINAL_FILENAME: file.name,
-      REPLACE_WITH_ENCRYPTED_DATA: encryptResultBase64,
-    })
-
-    createDownloadLink(
-      hydratedTemplate,
-      'SelfDecrypt.html',
-      downloadLink,
-      downloadLinkContainer,
+        passwordInput.value = ''
+      },
     )
-
-    passwordInput.value = ''
   }

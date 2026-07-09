@@ -16,12 +16,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   encryptButton.addEventListener(
     'click',
-    createEncryptHandler(
+    createEncryptHandler({
       fileInput,
       passwordInput,
       downloadLinkContainer,
       downloadLink,
       encryptButton,
-    ),
+    }),
   )
 })
