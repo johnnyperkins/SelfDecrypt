@@ -1,12 +1,19 @@
 import { encryptFile } from '../services/encryptionService'
-import { clearError, createDownloadLink, showError } from '../utils/dom'
+import {
+  clearError,
+  clearStatus,
+  createDownloadLink,
+  showError,
+  showStatus,
+} from '../utils/dom'
 import { uint8ArrayToBase64 } from '../utils/encoding'
+import { escapeFilenameForJs, escapeHtml } from '../utils/escape'
 import { hydrateTemplate } from '../utils/template'
 import { withButtonLoading } from './withButtonLoading'
 
 import decryptScripts from '../injectedScripts/decrypt-bundle.js?raw'
-import decryptTemplate from '../templates/decryptTemplate.html?raw'
 import styles from '../style.css?raw'
+import decryptTemplate from '../templates/decryptTemplate.html?raw'
 
 type EncryptHandlerOptions = {
   fileInput: HTMLInputElement
@@ -26,6 +33,7 @@ export const createEncryptHandler =
   }: EncryptHandlerOptions) =>
   async () => {
     clearError()
+    clearStatus()
 
     const file = fileInput.files?.[0]
     const password = passwordInput.value
@@ -51,7 +59,8 @@ export const createEncryptHandler =
         const hydratedTemplate = hydrateTemplate(decryptTemplate, {
           REPLACE_WITH_SCRIPT_BUNDLE: decryptScripts,
           REPLACE_WITH_STYLES: `<style>${styles}</style>`,
-          REPLACE_WITH_ORIGINAL_FILENAME: file.name,
+          REPLACE_WITH_ORIGINAL_FILENAME_HTML: escapeHtml(file.name),
+          REPLACE_WITH_ORIGINAL_FILENAME_JS: escapeFilenameForJs(file.name),
           REPLACE_WITH_ENCRYPTED_DATA: encryptResultBase64,
         })
 
@@ -63,6 +72,7 @@ export const createEncryptHandler =
         )
 
         passwordInput.value = ''
+        showStatus('Encrypted — download ready below')
       },
     )
   }
