@@ -6,7 +6,12 @@
     "useIgnoreFile": false
   },
   "files": {
-    "include": ["src/**/*.ts", "vite.config.js"],
+    "include": [
+      "src/**/*.ts",
+      "e2e/**/*.ts",
+      "playwright.config.ts",
+      "vite.config.js"
+    ],
     "ignoreUnknown": false,
     "ignore": []
   },

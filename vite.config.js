@@ -14,16 +14,30 @@ function selfHtmlDevPlugin() {
     // configFile: false keeps this build from re-loading vite.config.js (which
     // would re-add selfHtmlDevPlugin and recurse). write: false leaves dist/
     // untouched and returns the HTML in memory.
-    const result = await build({
-      root,
-      configFile: false,
-      logLevel: 'silent',
-      plugins: [viteSingleFile()],
-      build: {
-        write: false,
-        rollupOptions: { input: 'index.html' },
-      },
-    })
+    //
+    // The dev server sets process.env.NODE_ENV=development, which this
+    // in-process build inherits over any `mode` option, leaving
+    // import.meta.env.DEV true in the clone. The clone must behave like a
+    // production file (use its inlined snapshot, never fetch /__self.html),
+    // so force NODE_ENV for the duration of the build.
+    const prevNodeEnv = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    let result
+    try {
+      result = await build({
+        root,
+        configFile: false,
+        mode: 'production',
+        logLevel: 'silent',
+        plugins: [viteSingleFile()],
+        build: {
+          write: false,
+          rollupOptions: { input: 'index.html' },
+        },
+      })
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv
+    }
 
     const outputs = Array.isArray(result) ? result[0].output : result.output
     const htmlAsset = outputs.find(
@@ -74,6 +88,9 @@ function selfHtmlDevPlugin() {
 
 export default {
   plugins: [viteSingleFile(), selfHtmlDevPlugin()],
+  test: {
+    include: ['src/**/*.test.ts'],
+  },
   build: {
     outDir: 'dist',
     rollupOptions: {

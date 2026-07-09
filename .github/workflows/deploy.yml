@@ -36,6 +36,12 @@ jobs:
       - name: Test
         run: npx vitest run
 
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E tests
+        run: npx playwright test
+
       - name: Lint and format
         run: npx @biomejs/biome ci ./
 
