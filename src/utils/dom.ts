@@ -7,6 +7,8 @@ export const createDownloadLink = (
   const blob = new Blob([fileContent], { type: 'text/html' })
   const url = URL.createObjectURL(blob)
 
+  // The object URL is intentionally left alive so it remains valid for the
+  // user's click; it is released when the page unloads.
   downloadLink.href = url
   downloadLink.download = fileName
   downloadLinkContainer.style.display = 'block'
@@ -25,62 +27,48 @@ export const initiateDownload = (data: Uint8Array, filename: string): void => {
   URL.revokeObjectURL(url)
 }
 
-export const getEncryptPageElements = () => {
-  const fileInput = document.getElementById('fileInput') as HTMLInputElement
-  const passwordInput = document.getElementById(
-    'passwordInput',
-  ) as HTMLInputElement
-  const encryptButton = document.getElementById(
-    'encryptButton',
-  ) as HTMLButtonElement
-  const downloadLinkContainer = document.getElementById(
-    'downloadLinkContainer',
-  ) as HTMLDivElement
-  const downloadLink = document.getElementById(
-    'downloadLink',
-  ) as HTMLAnchorElement
-
-  return {
-    fileInput,
-    passwordInput,
-    encryptButton,
-    downloadLinkContainer,
-    downloadLink,
+export const getRequiredElement = <T extends HTMLElement>(id: string): T => {
+  const element = document.getElementById(id)
+  if (!element) {
+    throw new Error(`Missing element #${id}`)
   }
+  return element as T
 }
 
-export const getDecryptPageElements = () => {
-  const decryptPasswordInput = document.getElementById(
-    'decryptPassword',
-  ) as HTMLInputElement
-  const decryptButton = document.getElementById(
-    'decryptButton',
-  ) as HTMLButtonElement
+export const getEncryptPageElements = () => ({
+  fileInput: getRequiredElement<HTMLInputElement>('fileInput'),
+  passwordInput: getRequiredElement<HTMLInputElement>('passwordInput'),
+  encryptButton: getRequiredElement<HTMLButtonElement>('encryptButton'),
+  downloadLinkContainer: getRequiredElement<HTMLDivElement>(
+    'downloadLinkContainer',
+  ),
+  downloadLink: getRequiredElement<HTMLAnchorElement>('downloadLink'),
+})
 
-  return { decryptPasswordInput, decryptButton }
+export const getDecryptPageElements = () => ({
+  decryptPasswordInput: getRequiredElement<HTMLInputElement>('decryptPassword'),
+  decryptButton: getRequiredElement<HTMLButtonElement>('decryptButton'),
+})
+
+export const showError = (message: string): void => {
+  const errorMessage = getRequiredElement<HTMLParagraphElement>('errorMessage')
+  errorMessage.textContent = message
+  errorMessage.hidden = false
 }
 
-export const ENCRYPT_BUTTON_DEFAULT_TEXT = 'Encrypt File'
-export const ENCRYPT_BUTTON_LOADING_TEXT = 'Encrypting...'
-export const DECRYPT_BUTTON_DEFAULT_TEXT = 'Decrypt File'
-export const DECRYPT_BUTTON_LOADING_TEXT = 'Decrypting...'
+export const clearError = (): void => {
+  const errorMessage = getRequiredElement<HTMLParagraphElement>('errorMessage')
+  errorMessage.textContent = ''
+  errorMessage.hidden = true
+}
 
-export const setEncryptButtonLoading = (
-  encryptButton: HTMLButtonElement,
+export type ButtonLoadingTexts = { idle: string; loading: string }
+
+export const setButtonLoading = (
+  button: HTMLButtonElement,
   loading: boolean,
-) => {
-  encryptButton.textContent = loading
-    ? ENCRYPT_BUTTON_LOADING_TEXT
-    : ENCRYPT_BUTTON_DEFAULT_TEXT
-  encryptButton.disabled = loading
-}
-
-export const setDecryptButtonLoading = (
-  decryptButton: HTMLButtonElement,
-  loading: boolean,
-) => {
-  decryptButton.textContent = loading
-    ? DECRYPT_BUTTON_LOADING_TEXT
-    : DECRYPT_BUTTON_DEFAULT_TEXT
-  decryptButton.disabled = loading
+  texts: ButtonLoadingTexts,
+): void => {
+  button.textContent = loading ? texts.loading : texts.idle
+  button.disabled = loading
 }

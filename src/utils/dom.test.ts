@@ -4,12 +4,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   initiateDownload,
   createDownloadLink,
-  setDecryptButtonLoading,
-  setEncryptButtonLoading,
-  ENCRYPT_BUTTON_DEFAULT_TEXT,
-  ENCRYPT_BUTTON_LOADING_TEXT,
-  DECRYPT_BUTTON_DEFAULT_TEXT,
-  DECRYPT_BUTTON_LOADING_TEXT,
+  getRequiredElement,
+  setButtonLoading,
+  showError,
+  clearError,
 } from './dom'
 
 describe('DOM Utils', () => {
@@ -66,39 +64,56 @@ describe('DOM Utils', () => {
     })
   })
 
-  describe('setEncryptButtonText', () => {
-    it('sets the encrypt button text and enables/disables button', () => {
-      document.body.innerHTML =
-        '<button id="encryptButton">Encrypt File</button>'
-      const encryptButton = document.getElementById(
-        'encryptButton',
-      ) as HTMLButtonElement
+  describe('getRequiredElement', () => {
+    it('returns the element when present', () => {
+      document.body.innerHTML = '<button id="myButton"></button>'
+      const button = getRequiredElement<HTMLButtonElement>('myButton')
+      expect(button).toBeInstanceOf(HTMLButtonElement)
+    })
 
-      setEncryptButtonLoading(encryptButton, true)
-      expect(encryptButton.textContent).toBe(ENCRYPT_BUTTON_LOADING_TEXT)
-      expect(encryptButton.disabled).toBe(true)
-
-      setEncryptButtonLoading(encryptButton, false)
-      expect(encryptButton.textContent).toBe(ENCRYPT_BUTTON_DEFAULT_TEXT)
-      expect(encryptButton.disabled).toBe(false)
+    it('throws a clear error when the element is missing', () => {
+      expect(() => getRequiredElement('nope')).toThrow('Missing element #nope')
     })
   })
 
-  describe('setDecryptButtonText', () => {
-    it('sets the decrypt button text and enables/disables button', () => {
+  describe('setButtonLoading', () => {
+    const texts = { idle: 'Encrypt File', loading: 'Encrypting...' }
+
+    it('sets the button text and enables/disables the button', () => {
       document.body.innerHTML =
-        '<button id="decryptButton">Decrypt File</button>'
-      const decryptButton = document.getElementById(
-        'decryptButton',
-      ) as HTMLButtonElement
+        '<button id="encryptButton">Encrypt File</button>'
+      const button = getRequiredElement<HTMLButtonElement>('encryptButton')
 
-      setDecryptButtonLoading(decryptButton, true)
-      expect(decryptButton.textContent).toBe(DECRYPT_BUTTON_LOADING_TEXT)
-      expect(decryptButton.disabled).toBe(true)
+      setButtonLoading(button, true, texts)
+      expect(button.textContent).toBe(texts.loading)
+      expect(button.disabled).toBe(true)
 
-      setDecryptButtonLoading(decryptButton, false)
-      expect(decryptButton.textContent).toBe(DECRYPT_BUTTON_DEFAULT_TEXT)
-      expect(decryptButton.disabled).toBe(false)
+      setButtonLoading(button, false, texts)
+      expect(button.textContent).toBe(texts.idle)
+      expect(button.disabled).toBe(false)
+    })
+  })
+
+  describe('showError / clearError', () => {
+    beforeEach(() => {
+      document.body.innerHTML = '<p id="errorMessage" hidden></p>'
+    })
+
+    it('shows a message and reveals the element', () => {
+      showError('Something went wrong')
+      const errorMessage =
+        getRequiredElement<HTMLParagraphElement>('errorMessage')
+      expect(errorMessage.textContent).toBe('Something went wrong')
+      expect(errorMessage.hidden).toBe(false)
+    })
+
+    it('clears the message and hides the element', () => {
+      showError('Something went wrong')
+      clearError()
+      const errorMessage =
+        getRequiredElement<HTMLParagraphElement>('errorMessage')
+      expect(errorMessage.textContent).toBe('')
+      expect(errorMessage.hidden).toBe(true)
     })
   })
 })
