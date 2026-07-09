@@ -3,8 +3,6 @@ import { Encrypter, Decrypter } from 'age-encryption'
 export enum EncryptionError {
   EncryptionFailed = 'EncryptionFailed',
   DecryptionFailed = 'DecryptionFailed',
-  InvalidPassword = 'InvalidPassword',
-  FileAccessError = 'FileAccessError',
 }
 
 export type EncryptionResultSuccess = {
@@ -13,12 +11,12 @@ export type EncryptionResultSuccess = {
 }
 export type EncryptionResultFailure = { success: false; error: EncryptionError }
 
-export type Result = EncryptionResultSuccess | EncryptionResultFailure
+export type EncryptionResult = EncryptionResultSuccess | EncryptionResultFailure
 
 export const encryptFile = async (
   file: File,
   password: string,
-): Promise<Result> => {
+): Promise<EncryptionResult> => {
   try {
     const encrypter = new Encrypter()
     encrypter.setPassphrase(password)
@@ -27,6 +25,7 @@ export const encryptFile = async (
     const encryptedBytes = await encrypter.encrypt(new Uint8Array(fileBuffer))
     return { success: true, value: encryptedBytes }
   } catch (error) {
+    console.error(error)
     return { success: false, error: EncryptionError.EncryptionFailed }
   }
 }
@@ -34,13 +33,14 @@ export const encryptFile = async (
 export const decryptFile = async (
   ciphertext: Uint8Array,
   password: string,
-): Promise<Result> => {
+): Promise<EncryptionResult> => {
   try {
     const decrypter = new Decrypter()
     decrypter.addPassphrase(password)
     const decryptedBytes = await decrypter.decrypt(ciphertext)
     return { success: true, value: decryptedBytes }
   } catch (error) {
+    console.error(error)
     return { success: false, error: EncryptionError.DecryptionFailed }
   }
 }
