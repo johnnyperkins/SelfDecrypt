@@ -43,4 +43,13 @@ describe('hydrateTemplate', () => {
     const expected = template
     expect(hydrateTemplate(template, replacements)).toBe(expected)
   })
+
+  it('inserts values containing $ sequences literally', () => {
+    // The minified decrypt bundle contains `$&`, `$$`, etc. Values must be
+    // inserted verbatim, not interpreted as replaceAll replacement patterns.
+    const template = 'x SCRIPT x'
+    const value = 'let a=b; a $&=8191; $$ $` end'
+    const result = hydrateTemplate(template, { SCRIPT: value })
+    expect(result).toBe(`x ${value} x`)
+  })
 })

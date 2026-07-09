@@ -7,7 +7,10 @@ export const hydrateTemplate = (
 ): string => {
   let hydratedTemplate = template
   for (const [placeholder, value] of Object.entries(replacements)) {
-    hydratedTemplate = hydratedTemplate.replaceAll(placeholder, value)
+    // A string replacement lets replaceAll interpret `$&`, `$$`, etc. as
+    // patterns; the minified decrypt bundle contains such sequences. Returning
+    // the value from a function inserts it verbatim.
+    hydratedTemplate = hydratedTemplate.replaceAll(placeholder, () => value)
   }
   return hydratedTemplate
 }

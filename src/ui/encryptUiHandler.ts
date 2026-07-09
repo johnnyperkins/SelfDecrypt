@@ -72,7 +72,7 @@ export const createEncryptHandler =
         )
 
         passwordInput.value = ''
-        showStatus('Encrypted — download ready below')
+        showStatus('Encrypted - download ready below')
       },
     )
   }

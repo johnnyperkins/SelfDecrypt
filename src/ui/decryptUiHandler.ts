@@ -46,7 +46,7 @@ export const createDecryptHandler =
         if (decryptResult.success) {
           initiateDownload(decryptResult.value, originalFilename)
           decryptPasswordInput.value = ''
-          showStatus('Decrypted — download started')
+          showStatus('Decrypted - download started')
         } else {
           showError('Decryption failed. Incorrect password or corrupted file')
         }
