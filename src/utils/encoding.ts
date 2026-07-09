@@ -1,22 +1,19 @@
-export const base64ToBuffer = (base64: string): ArrayBuffer => {
-  const binary_string = atob(base64)
-  const len = binary_string.length
-  const bytes = new Uint8Array(len)
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binary_string.charCodeAt(i)
-  }
-  return bytes.buffer
-}
-
-export const bufferToBase64 = (buffer: ArrayBuffer): string => {
+export const uint8ArrayToBase64 = (bytes: Uint8Array): string => {
+  const chunkSize = 0x8000
   let binary = ''
-  const bytes = new Uint8Array(buffer)
-  const len = bytes.byteLength
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i])
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize)
+    binary += String.fromCharCode.apply(null, chunk as unknown as number[])
   }
   return btoa(binary)
 }
 
-export const base64ToUint8Array = (base64Ciphertext: string): Uint8Array =>
-  new Uint8Array(base64ToBuffer(base64Ciphertext))
+export const base64ToUint8Array = (base64: string): Uint8Array => {
+  const binaryString = atob(base64)
+  const len = binaryString.length
+  const bytes = new Uint8Array(len)
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryString.charCodeAt(i)
+  }
+  return bytes
+}

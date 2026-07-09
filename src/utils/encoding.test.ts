@@ -1,96 +1,56 @@
 import { describe, it, expect } from 'vitest'
-import { base64ToBuffer, bufferToBase64, base64ToUint8Array } from './encoding'
+import { uint8ArrayToBase64, base64ToUint8Array } from './encoding'
 
-describe('base64ToBuffer', () => {
-  it('converts a valid base64 string to an ArrayBuffer', () => {
-    const base64String = 'SGVsbG8gV29ybGQh' // "Hello World!" in base64
-    const buffer = base64ToBuffer(base64String)
-    const uint8Array = new Uint8Array(buffer)
-    const textDecoder = new TextDecoder()
-    const decodedString = textDecoder.decode(uint8Array)
-
-    expect(decodedString).toBe('Hello World!')
+describe('uint8ArrayToBase64', () => {
+  it('converts a Uint8Array to a valid base64 string', () => {
+    const bytes = new TextEncoder().encode('Hello World!')
+    expect(uint8ArrayToBase64(bytes)).toBe('SGVsbG8gV29ybGQh')
   })
 
-  it('handles an empty base64 string', () => {
-    const base64String = ''
-    const buffer = base64ToBuffer(base64String)
-
-    expect(buffer.byteLength).toBe(0)
+  it('handles an empty Uint8Array', () => {
+    expect(uint8ArrayToBase64(new Uint8Array(0))).toBe('')
   })
 
-  it('correctly converts base64 with special characters', () => {
-    const base64String = 'YSArIC8gPw==' // "a + / ?" in base64
-    const buffer = base64ToBuffer(base64String)
-    const uint8Array = new Uint8Array(buffer)
-    const textDecoder = new TextDecoder()
-    const decodedString = textDecoder.decode(uint8Array)
-
-    expect(decodedString).toBe('a + / ?')
-  })
-})
-
-describe('bufferToBase64', () => {
-  it('converts an ArrayBuffer to a valid base64 string', () => {
-    const textEncoder = new TextEncoder()
-    const buffer = textEncoder.encode('Hello World!').buffer
-    const base64String = bufferToBase64(buffer)
-
-    expect(base64String).toBe('SGVsbG8gV29ybGQh')
+  it('correctly converts special characters', () => {
+    const bytes = new TextEncoder().encode('a + / ?')
+    expect(uint8ArrayToBase64(bytes)).toBe('YSArIC8gPw==')
   })
 
-  it('handles an empty ArrayBuffer', () => {
-    const buffer = new ArrayBuffer(0)
-    const base64String = bufferToBase64(buffer)
-
-    expect(base64String).toBe('')
+  it('respects the view bounds of a subarray', () => {
+    const full = new Uint8Array([0, 1, 2, 3, 4, 5])
+    const view = full.subarray(2, 4)
+    const roundTripped = base64ToUint8Array(uint8ArrayToBase64(view))
+    expect(roundTripped).toEqual(new Uint8Array([2, 3]))
   })
 
-  it('correctly converts buffer with special characters to base64', () => {
-    const textEncoder = new TextEncoder()
-    const buffer = textEncoder.encode('a + / ?').buffer
-    const base64String = bufferToBase64(buffer)
-
-    expect(base64String).toBe('YSArIC8gPw==')
-  })
-})
-
-describe('base64ToBuffer and bufferToBase64 combination', () => {
-  it('converts base64 to buffer and back to base64, resulting in the original base64 string', () => {
-    const originalBase64String =
-      'VGhpcyBpcyBzb21lIHRlc3Qgc3RyaW5nIHdpdGggc3BlY2lhbCBjaGFyYWN0ZXJzICFAIyQlXiAmICogKCkgXyArIC09W117fTpcIjtgJyw8Pi4vPw=='
-    const buffer = base64ToBuffer(originalBase64String)
-    const convertedBase64String = bufferToBase64(buffer)
-
-    expect(convertedBase64String).toBe(originalBase64String)
-  })
-
-  it('converts buffer to base64 and back to buffer, resulting in the original buffer', () => {
-    const textEncoder = new TextEncoder()
-    const originalString =
-      'This is some test string with special characters !@#$%^ & *()_+ -=[]{};\':"`,<.>/?'
-    const originalBuffer = textEncoder.encode(originalString).buffer
-    const base64String = bufferToBase64(originalBuffer)
-    const convertedBuffer = base64ToBuffer(base64String)
-
-    expect(convertedBuffer).toEqual(originalBuffer)
+  it('handles data larger than the chunk size', () => {
+    const bytes = new Uint8Array(0x8000 * 2 + 5)
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = i % 256
+    }
+    const roundTripped = base64ToUint8Array(uint8ArrayToBase64(bytes))
+    expect(roundTripped).toEqual(bytes)
   })
 })
 
 describe('base64ToUint8Array', () => {
-  it('converts valid base64 to Uint8Array', () => {
-    const originalString = '•øØø¥øØø•'
-    const base64String = bufferToBase64(
-      new TextEncoder().encode(originalString).buffer,
-    )
-    const uint8Array = base64ToUint8Array(base64String)
+  it('converts a valid base64 string to a Uint8Array', () => {
+    const uint8Array = base64ToUint8Array('SGVsbG8gV29ybGQh')
     expect(uint8Array).toBeInstanceOf(Uint8Array)
-    expect(new TextDecoder().decode(uint8Array)).toBe(originalString)
+    expect(new TextDecoder().decode(uint8Array)).toBe('Hello World!')
   })
 
-  it('handles empty base64 string', () => {
+  it('handles an empty base64 string', () => {
     const uint8Array = base64ToUint8Array('')
     expect(uint8Array).toBeInstanceOf(Uint8Array)
     expect(uint8Array.length).toBe(0)
+  })
+
+  it('round-trips unicode content', () => {
+    const originalString = '•øØø¥øØø•'
+    const bytes = new TextEncoder().encode(originalString)
+    const base64String = uint8ArrayToBase64(bytes)
+    const uint8Array = base64ToUint8Array(base64String)
+    expect(new TextDecoder().decode(uint8Array)).toBe(originalString)
   })
 })
