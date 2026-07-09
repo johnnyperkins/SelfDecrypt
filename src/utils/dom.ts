@@ -14,7 +14,7 @@ export const createDownloadLink = (
   downloadLinkContainer.style.display = 'block'
 }
 
-export const initiateDownload = (data: Uint8Array, filename: string): void => {
+export const initiateDownload = (data: BlobPart, filename: string): void => {
   const blob = new Blob([data])
   const url = URL.createObjectURL(blob)
   const downloadLink = document.createElement('a')
@@ -50,6 +50,7 @@ export const getEncryptPageElements = () => ({
 export const getDecryptPageElements = () => ({
   decryptPasswordInput: getRequiredElement<HTMLInputElement>('decryptPassword'),
   decryptButton: getRequiredElement<HTMLButtonElement>('decryptButton'),
+  decryptFilename: getRequiredElement<HTMLElement>('decryptFilename'),
 })
 
 const showMessage = (id: string, message: string): void => {

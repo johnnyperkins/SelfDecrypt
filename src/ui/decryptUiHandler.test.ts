@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { decryptFile } from '../services/encryptionService'
 import { getRequiredElement } from '../utils/dom'
 import { uint8ArrayToBase64 } from '../utils/encoding'
+import type { Payload } from '../utils/payload'
 import { createDecryptHandler } from './decryptUiHandler'
 
 vi.mock('../services/encryptionService', () => ({
@@ -19,16 +20,19 @@ const decryptDom = `
   <p id="statusMessage" class="status" hidden></p>
 `
 
-const buildHandler = (originalFilename = 'secret.txt') => {
+const buildHandler = (
+  payload: Payload = {
+    filename: 'secret.txt',
+    ciphertext: uint8ArrayToBase64(new Uint8Array([1, 2, 3])),
+  },
+) => {
   const decryptPasswordInput =
     getRequiredElement<HTMLInputElement>('decryptPassword')
   const decryptButton = getRequiredElement<HTMLButtonElement>('decryptButton')
-  const base64Ciphertext = uint8ArrayToBase64(new Uint8Array([1, 2, 3]))
   const handler = createDecryptHandler({
     decryptPasswordInput,
     decryptButton,
-    base64Ciphertext,
-    originalFilename,
+    payload,
   })
   return { decryptPasswordInput, decryptButton, handler }
 }
@@ -61,7 +65,10 @@ describe('createDecryptHandler', () => {
       value: new Uint8Array([9, 8, 7]),
     })
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click')
-    const { decryptPasswordInput, handler } = buildHandler('report.pdf')
+    const { decryptPasswordInput, handler } = buildHandler({
+      filename: 'report.pdf',
+      ciphertext: uint8ArrayToBase64(new Uint8Array([1, 2, 3])),
+    })
     decryptPasswordInput.value = 'pw'
 
     await handler()
@@ -89,6 +96,22 @@ describe('createDecryptHandler', () => {
     expect(error.hidden).toBe(false)
     expect(error.textContent).toMatch(/incorrect password/i)
     expect(decryptButton.disabled).toBe(false)
+  })
+
+  it('shows an inline error (not an unhandled rejection) on invalid base64', async () => {
+    const { decryptPasswordInput, decryptButton, handler } = buildHandler({
+      filename: 'secret.txt',
+      ciphertext: 'not valid base64 !!!',
+    })
+    decryptPasswordInput.value = 'pw'
+
+    await handler()
+
+    const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
+    expect(error.hidden).toBe(false)
+    expect(error.textContent).toMatch(/incorrect password or corrupted file/i)
+    expect(decryptButton.disabled).toBe(false)
+    expect(decryptFileMock).not.toHaveBeenCalled()
   })
 
   it('disables the button during the operation and re-enables it after', async () => {

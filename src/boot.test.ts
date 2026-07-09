@@ -1,0 +1,91 @@
+// @vitest-environment happy-dom
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { boot } from './boot'
+import type { Payload } from './utils/payload'
+
+const SNAPSHOT =
+  '<!DOCTYPE html>\n<html><head></head><body><script>1</script></body></html>'
+
+const payload: Payload = { filename: 'secret.txt', ciphertext: 'AAAA' }
+
+const flush = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0))
+
+const queryId = <T extends HTMLElement>(id: string): T | null =>
+  document.getElementById(id) as T | null
+
+describe('boot', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  })
+
+  it('renders the decrypt UI with the filename when a payload is present', () => {
+    boot({ kind: 'present', payload }, SNAPSHOT)
+
+    expect(queryId('decryptButton')).not.toBeNull()
+    expect(queryId('encryptButton')).toBeNull()
+    expect(queryId('decryptFilename')?.textContent).toBe('secret.txt')
+  })
+
+  it('renders the encrypt UI with no footer links when there is no payload', () => {
+    boot({ kind: 'none' }, SNAPSHOT)
+
+    expect(queryId('encryptButton')).not.toBeNull()
+    expect(queryId('decryptButton')).toBeNull()
+    expect(queryId<HTMLAnchorElement>('switchToDecrypt')?.hidden).toBe(true)
+    expect(queryId<HTMLAnchorElement>('downloadAppLink')?.hidden).toBe(true)
+  })
+
+  it('renders the encrypt UI with a persistent error on a corrupt payload', () => {
+    boot({ kind: 'corrupt' }, SNAPSHOT)
+
+    expect(queryId('encryptButton')).not.toBeNull()
+    const error = queryId<HTMLParagraphElement>('errorMessage')
+    expect(error?.hidden).toBe(false)
+    expect(error?.textContent).toMatch(/corrupted/i)
+  })
+
+  it('toggles decrypt -> encrypt -> decrypt, showing the back-link only with a payload', () => {
+    boot({ kind: 'present', payload }, SNAPSHOT)
+
+    queryId<HTMLAnchorElement>('switchToEncrypt')!.click()
+    expect(queryId('encryptButton')).not.toBeNull()
+    const back = queryId<HTMLAnchorElement>('switchToDecrypt')
+    expect(back?.hidden).toBe(false)
+
+    back!.click()
+    expect(queryId('decryptButton')).not.toBeNull()
+    expect(queryId('decryptFilename')?.textContent).toBe('secret.txt')
+  })
+
+  it('downloads an empty copy (payload-free) from a clone, and hides the link otherwise', async () => {
+    // Force the production branch of getSelfHtml so it returns the snapshot
+    // instead of fetching /__self.html from the dev middleware.
+    vi.stubEnv('DEV', false)
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+    const blobs: Blob[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob as Blob)
+      return 'blob:test'
+    })
+
+    boot({ kind: 'present', payload }, SNAPSHOT)
+    queryId<HTMLAnchorElement>('switchToEncrypt')!.click()
+
+    const downloadAppLink = queryId<HTMLAnchorElement>('downloadAppLink')
+    expect(downloadAppLink?.hidden).toBe(false)
+
+    downloadAppLink!.dispatchEvent(new Event('click'))
+    await flush()
+
+    expect(clickSpy).toHaveBeenCalled()
+    const downloaded = await blobs[blobs.length - 1].text()
+    expect(downloaded).toBe(SNAPSHOT)
+    expect(downloaded).not.toContain('id="payload"')
+  })
+})

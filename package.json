@@ -5,16 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run buildDecrypt && tsc && vite build",
+    "build": "tsc && vite build",
     "preview": "vite preview",
-    "buildDecrypt": "node buildDecrypt.js",
     "test": "vitest",
     "format": "npx @biomejs/biome format --write ./",
     "lint": "npx @biomejs/biome lint --write ./"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
-    "esbuild": "^0.25.12",
     "happy-dom": "^20.10.6",
     "typescript": "~5.7.2",
     "vite": "^6.1.0",

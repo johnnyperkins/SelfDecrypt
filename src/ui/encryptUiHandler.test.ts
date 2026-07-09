@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { encryptFile } from '../services/encryptionService'
+import { capturePageState } from '../snapshot'
 import encryptTemplate from '../templates/encryptTemplate.html?raw'
 import { getEncryptPageElements, getRequiredElement } from '../utils/dom'
 import { createEncryptHandler } from './encryptUiHandler'
@@ -12,6 +13,9 @@ vi.mock('../services/encryptionService', () => ({
 
 const encryptFileMock = vi.mocked(encryptFile)
 
+const SELF_HTML =
+  '<!DOCTYPE html>\n<html><head></head><body><h1>App</h1></body></html>'
+
 const setSelectedFile = (input: HTMLInputElement, file: File | null): void => {
   Object.defineProperty(input, 'files', {
     configurable: true,
@@ -19,14 +23,20 @@ const setSelectedFile = (input: HTMLInputElement, file: File | null): void => {
   })
 }
 
-const buildHandler = () => {
+const buildHandler = (getSelfHtml = vi.fn().mockResolvedValue(SELF_HTML)) => {
   const elements = getEncryptPageElements()
-  const handler = createEncryptHandler(elements)
-  return { elements, handler }
+  const handler = createEncryptHandler({ ...elements, getSelfHtml })
+  return { elements, handler, getSelfHtml }
 }
 
 const flushMacrotasks = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0))
+
+// Reads the embedded payload out of a generated clone via the production
+// extraction path (capturePageState) instead of a bespoke string slicer.
+const readClonePayload = (clone: string) =>
+  capturePageState(new DOMParser().parseFromString(clone, 'text/html'))
+    .payloadResult
 
 describe('createEncryptHandler', () => {
   beforeEach(() => {
@@ -60,11 +70,17 @@ describe('createEncryptHandler', () => {
     expect(encryptFileMock).not.toHaveBeenCalled()
   })
 
-  it('hydrates the template, shows the download link and a status on success', async () => {
+  it('embeds the payload into the self HTML and shows the download link on success', async () => {
     encryptFileMock.mockResolvedValue({
       success: true,
       value: new Uint8Array([1, 2, 3]),
     })
+    const blobs: Blob[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob as Blob)
+      return 'blob:test'
+    })
+
     const { elements, handler } = buildHandler()
     setSelectedFile(elements.fileInput, new File(['data'], 'secret.txt'))
     elements.passwordInput.value = 'pw'
@@ -75,6 +91,14 @@ describe('createEncryptHandler', () => {
     expect(elements.downloadLinkContainer.style.display).toBe('block')
     expect(elements.downloadLink.download).toBe('SelfDecrypt.html')
     expect(elements.passwordInput.value).toBe('')
+
+    const cloneText = await blobs[0].text()
+    expect(cloneText).toContain('id="payload"')
+    const parsed = readClonePayload(cloneText)
+    expect(parsed.kind).toBe('present')
+    if (parsed.kind === 'present') {
+      expect(parsed.payload.filename).toBe('secret.txt')
+    }
 
     const status = getRequiredElement<HTMLParagraphElement>('statusMessage')
     expect(status.hidden).toBe(false)
@@ -97,6 +121,24 @@ describe('createEncryptHandler', () => {
     expect(error.textContent).toMatch(/failed/i)
     expect(elements.encryptButton.disabled).toBe(false)
     expect(elements.downloadLinkContainer.style.display).toBe('none')
+  })
+
+  it('surfaces a getSelfHtml failure as an inline error', async () => {
+    encryptFileMock.mockResolvedValue({
+      success: true,
+      value: new Uint8Array([1, 2, 3]),
+    })
+    const getSelfHtml = vi.fn().mockRejectedValue(new Error('no dev server'))
+    const { elements, handler } = buildHandler(getSelfHtml)
+    setSelectedFile(elements.fileInput, new File(['data'], 'secret.txt'))
+    elements.passwordInput.value = 'pw'
+
+    await handler()
+
+    const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
+    expect(error.hidden).toBe(false)
+    expect(error.textContent).toMatch(/self-decrypting file/i)
+    expect(elements.encryptButton.disabled).toBe(false)
   })
 
   it('disables the button during the operation and re-enables it after', async () => {

@@ -1,15 +1,23 @@
-<div>
-  <h1>🔒⚡ Encrypt Your File ⚡🔒</h1>
+<main class="card">
+  <h1>🔒 Encrypt a File</h1>
+  <p class="subtitle">Creates a self-decrypting HTML file you can share. Everything happens in your browser.</p>
 
-  <input type="file" id="fileInput">
-  <p id="selectedFileInfo" hidden></p>
-  <input type="password" id="passwordInput" placeholder="Enter Password">
-  <button id="encryptButton">Encrypt File</button>
+  <div class="form">
+    <input type="file" id="fileInput">
+    <p id="selectedFileInfo" class="file-info" hidden></p>
+    <input type="password" id="passwordInput" placeholder="Password">
+    <button id="encryptButton">Encrypt File</button>
+  </div>
 
   <p id="errorMessage" class="error" hidden></p>
   <p id="statusMessage" class="status" hidden></p>
 
   <div id="downloadLinkContainer" style="display: none;">
-    <a id="downloadLink" download="SelfDecrypt.html">Download Self Decrypting HTML</a>
+    <a id="downloadLink" class="download-button" download="SelfDecrypt.html">Download SelfDecrypt.html</a>
   </div>
-</div>
+
+  <footer class="app-footer">
+    <a id="switchToDecrypt" href="#" hidden>Back to decrypt</a>
+    <a id="downloadAppLink" href="#" hidden>Save an empty copy of this tool</a>
+  </footer>
+</main>

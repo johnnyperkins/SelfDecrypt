@@ -14,28 +14,126 @@
 }
 
 body {
-  margin: 0 auto;
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 2rem;
+  box-sizing: border-box;
+}
+
+.card {
+  width: 100%;
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   text-align: center;
 }
 
+h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.95rem;
+  opacity: 0.75;
+}
+
+.subtitle strong {
+  word-break: break-all;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+input[type='file'] {
+  padding: 0.5rem;
+  border: 1px dashed rgba(128, 128, 128, 0.5);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: inherit;
+}
+
+input[type='password'] {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+}
+
+button,
+.download-button {
+  display: inline-block;
+  padding: 0.6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  background-color: #646cff;
+  color: #fff;
+  text-decoration: none;
+}
+
+button:hover,
+.download-button:hover {
+  background-color: #747bff;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.file-info {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+  word-break: break-all;
+}
+
 .error {
+  margin: 0;
   color: #e53935;
 }
 
 .status {
+  margin: 0;
   color: #43a047;
+}
+
+.app-footer {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+  font-size: 0.85rem;
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+}
+
+.app-footer a {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.app-footer a:hover {
+  opacity: 1;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
     color: #213547;
     background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
   }
 }

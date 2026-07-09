@@ -6,7 +6,7 @@
     "useIgnoreFile": false
   },
   "files": {
-    "include": ["src/**/*.ts", "vite.config.js", "buildDecrypt.js"],
+    "include": ["src/**/*.ts", "vite.config.js"],
     "ignoreUnknown": false,
     "ignore": []
   },

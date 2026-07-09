@@ -1,41 +1,10 @@
-import encryptTemplate from './templates/encryptTemplate.html?raw'
-import { createEncryptHandler } from './ui/encryptUiHandler'
-import { formatFileSize, getEncryptPageElements } from './utils/dom'
+import { boot } from './boot'
+import { capturePageState } from './snapshot'
 import './style.css'
 
-document.querySelector<HTMLDivElement>('body')!.innerHTML = encryptTemplate
-
+// Capture the page's own HTML (payload stripped) before boot rewrites the body.
+// This snapshot is the template every clone is generated from.
 document.addEventListener('DOMContentLoaded', () => {
-  const {
-    fileInput,
-    passwordInput,
-    encryptButton,
-    selectedFileInfo,
-    downloadLinkContainer,
-    downloadLink,
-  } = getEncryptPageElements()
-
-  const handleEncrypt = createEncryptHandler({
-    fileInput,
-    passwordInput,
-    downloadLinkContainer,
-    downloadLink,
-    encryptButton,
-  })
-
-  encryptButton.addEventListener('click', handleEncrypt)
-
-  passwordInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      handleEncrypt()
-    }
-  })
-
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0]
-    selectedFileInfo.textContent = file
-      ? `${file.name} (${formatFileSize(file.size)})`
-      : ''
-    selectedFileInfo.hidden = !file
-  })
+  const { snapshot, payloadResult } = capturePageState(document)
+  boot(payloadResult, snapshot)
 })

@@ -1,4 +1,6 @@
+import { getSelfHtmlOrShowError } from '../selfHtml'
 import { encryptFile } from '../services/encryptionService'
+import { insertPayloadIntoSnapshot } from '../snapshot'
 import {
   clearError,
   clearStatus,
@@ -7,13 +9,7 @@ import {
   showStatus,
 } from '../utils/dom'
 import { uint8ArrayToBase64 } from '../utils/encoding'
-import { escapeFilenameForJs, escapeHtml } from '../utils/escape'
-import { hydrateTemplate } from '../utils/template'
 import { withButtonLoading } from './withButtonLoading'
-
-import decryptScripts from '../injectedScripts/decrypt-bundle.js?raw'
-import styles from '../style.css?raw'
-import decryptTemplate from '../templates/decryptTemplate.html?raw'
 
 type EncryptHandlerOptions = {
   fileInput: HTMLInputElement
@@ -21,6 +17,7 @@ type EncryptHandlerOptions = {
   downloadLinkContainer: HTMLDivElement
   downloadLink: HTMLAnchorElement
   encryptButton: HTMLButtonElement
+  getSelfHtml: () => Promise<string>
 }
 
 export const createEncryptHandler =
@@ -30,6 +27,7 @@ export const createEncryptHandler =
     downloadLinkContainer,
     downloadLink,
     encryptButton,
+    getSelfHtml,
   }: EncryptHandlerOptions) =>
   async () => {
     clearError()
@@ -47,6 +45,11 @@ export const createEncryptHandler =
       encryptButton,
       { idle: 'Encrypt File', loading: 'Encrypting...' },
       async () => {
+        // Encryption and self-HTML retrieval are independent, so they run in
+        // parallel (in dev the first getSelfHtml call triggers a full build).
+        const selfHtmlPromise = getSelfHtml()
+        selfHtmlPromise.catch(() => {}) // handled below; avoids an unhandled rejection if encryption fails first
+
         const encryptResult = await encryptFile(file, password)
 
         if (!encryptResult.success) {
@@ -54,18 +57,21 @@ export const createEncryptHandler =
           return
         }
 
-        const encryptResultBase64 = uint8ArrayToBase64(encryptResult.value)
+        const selfHtml = await getSelfHtmlOrShowError(
+          selfHtmlPromise,
+          'Could not build the self-decrypting file. See console for details',
+        )
+        if (selfHtml === null) {
+          return
+        }
 
-        const hydratedTemplate = hydrateTemplate(decryptTemplate, {
-          REPLACE_WITH_SCRIPT_BUNDLE: decryptScripts,
-          REPLACE_WITH_STYLES: `<style>${styles}</style>`,
-          REPLACE_WITH_ORIGINAL_FILENAME_HTML: escapeHtml(file.name),
-          REPLACE_WITH_ORIGINAL_FILENAME_JS: escapeFilenameForJs(file.name),
-          REPLACE_WITH_ENCRYPTED_DATA: encryptResultBase64,
+        const clone = insertPayloadIntoSnapshot(selfHtml, {
+          filename: file.name,
+          ciphertext: uint8ArrayToBase64(encryptResult.value),
         })
 
         createDownloadLink(
-          hydratedTemplate,
+          clone,
           'SelfDecrypt.html',
           downloadLink,
           downloadLinkContainer,

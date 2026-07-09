@@ -1,24 +1,16 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <title>🔒⚡ Self Decrypt ⚡🔒</title>
-    REPLACE_WITH_STYLES
-  </head>
-  <body>
-    <h1>🔒⚡ Decrypt Your File ⚡🔒</h1>
-    <p>Enter the password to decrypt and download the file: <strong>REPLACE_WITH_ORIGINAL_FILENAME_HTML</strong></p>
-    <input type="password" id="decryptPassword" placeholder="Enter Password to Decrypt" autofocus>
+<main class="card">
+  <h1>🔒 Decrypt Your File</h1>
+  <p class="subtitle">This page contains an encrypted file: <strong id="decryptFilename"></strong></p>
+
+  <div class="form">
+    <input type="password" id="decryptPassword" placeholder="Password" autofocus>
     <button id="decryptButton">Decrypt File</button>
+  </div>
 
-    <p id="errorMessage" class="error" hidden></p>
-    <p id="statusMessage" class="status" hidden></p>
+  <p id="errorMessage" class="error" hidden></p>
+  <p id="statusMessage" class="status" hidden></p>
 
-    <script>
-      REPLACE_WITH_SCRIPT_BUNDLE
-      // placeholders replaced at encrypted file generation time
-      window.base64Ciphertext = 'REPLACE_WITH_ENCRYPTED_DATA'
-      window.originalFilename = REPLACE_WITH_ORIGINAL_FILENAME_JS
-    </script>
-  </body>
-</html>
+  <footer class="app-footer">
+    <a id="switchToEncrypt" href="#">Encrypt a file instead</a>
+  </footer>
+</main>

@@ -1,0 +1,130 @@
+import { getSelfHtml, getSelfHtmlOrShowError } from './selfHtml'
+import decryptTemplate from './templates/decryptTemplate.html?raw'
+import encryptTemplate from './templates/encryptTemplate.html?raw'
+import { createDecryptHandler } from './ui/decryptUiHandler'
+import { createEncryptHandler } from './ui/encryptUiHandler'
+import {
+  formatFileSize,
+  getDecryptPageElements,
+  getEncryptPageElements,
+  getRequiredElement,
+  initiateDownload,
+  showError,
+} from './utils/dom'
+import type { Payload, PayloadReadResult } from './utils/payload'
+
+const submitOnEnter = (input: HTMLInputElement, handler: () => void): void => {
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      handler()
+    }
+  })
+}
+
+// Renders exactly one template into the body. Because only one template lives
+// in the DOM at a time, duplicate-ID concerns and stale messages are moot -
+// swapping innerHTML clears everything the previous mode wrote.
+export const boot = (
+  payloadResult: PayloadReadResult,
+  snapshot: string,
+): void => {
+  const showDecryptUi = (payload: Payload): void => {
+    document.body.innerHTML = decryptTemplate
+
+    const { decryptPasswordInput, decryptButton, decryptFilename } =
+      getDecryptPageElements()
+
+    decryptFilename.textContent = payload.filename
+
+    const handleDecrypt = createDecryptHandler({
+      decryptPasswordInput,
+      decryptButton,
+      payload,
+    })
+
+    decryptButton.addEventListener('click', handleDecrypt)
+    submitOnEnter(decryptPasswordInput, handleDecrypt)
+
+    getRequiredElement<HTMLAnchorElement>('switchToEncrypt').addEventListener(
+      'click',
+      (event) => {
+        event.preventDefault()
+        showEncryptUi()
+      },
+    )
+
+    decryptPasswordInput.focus()
+  }
+
+  const showEncryptUi = (): void => {
+    document.body.innerHTML = encryptTemplate
+
+    const {
+      fileInput,
+      passwordInput,
+      encryptButton,
+      selectedFileInfo,
+      downloadLinkContainer,
+      downloadLink,
+    } = getEncryptPageElements()
+
+    const handleEncrypt = createEncryptHandler({
+      fileInput,
+      passwordInput,
+      downloadLinkContainer,
+      downloadLink,
+      encryptButton,
+      getSelfHtml: () => getSelfHtml(snapshot),
+    })
+
+    encryptButton.addEventListener('click', handleEncrypt)
+    submitOnEnter(passwordInput, handleEncrypt)
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0]
+      selectedFileInfo.textContent = file
+        ? `${file.name} (${formatFileSize(file.size)})`
+        : ''
+      selectedFileInfo.hidden = !file
+    })
+
+    // Both footer links only make sense in a generated file: "back to decrypt"
+    // needs a payload to return to, and an empty copy of a document that is
+    // already empty is the document itself.
+    const downloadAppLink =
+      getRequiredElement<HTMLAnchorElement>('downloadAppLink')
+    if (payloadResult.kind !== 'none') {
+      downloadAppLink.hidden = false
+      downloadAppLink.addEventListener('click', async (event) => {
+        event.preventDefault()
+        const html = await getSelfHtmlOrShowError(
+          getSelfHtml(snapshot),
+          'Could not build an empty copy of the tool. See console for details',
+        )
+        if (html !== null) {
+          initiateDownload(html, 'SelfDecrypt-empty.html')
+        }
+      })
+    }
+
+    const switchToDecrypt =
+      getRequiredElement<HTMLAnchorElement>('switchToDecrypt')
+    if (payloadResult.kind === 'present') {
+      const { payload } = payloadResult
+      switchToDecrypt.hidden = false
+      switchToDecrypt.addEventListener('click', (event) => {
+        event.preventDefault()
+        showDecryptUi(payload)
+      })
+    }
+  }
+
+  if (payloadResult.kind === 'present') {
+    showDecryptUi(payloadResult.payload)
+  } else {
+    showEncryptUi()
+    if (payloadResult.kind === 'corrupt') {
+      showError('Embedded payload corrupted - file cannot be decrypted.')
+    }
+  }
+}
