@@ -1,6 +1,6 @@
 import * as esbuild from 'esbuild'
-import * as path from 'path'
-import { fileURLToPath } from 'url'
+import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -11,19 +11,28 @@ const buildDecryptBundle = async () => {
     await esbuild.build({
       entryPoints: [decryptScriptPath],
       bundle: true,
-      outfile: path.resolve(__dirname, 'src/injectedScripts', 'decrypt-bundle.js'),
+      outfile: path.resolve(
+        __dirname,
+        'src/injectedScripts',
+        'decrypt-bundle.js',
+      ),
       platform: 'browser',
       format: 'iife',
       globalName: 'decryptScriptBundle',
       minify: true,
     })
-    const currentTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    console.log(`${currentTime}: Decrypt script bundled successfully to dist/decrypt-bundle.js`)
+    const currentTime = new Date().toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+    console.log(
+      `${currentTime}: Decrypt script bundled successfully to dist/decrypt-bundle.js`,
+    )
   } catch (error) {
     console.error('Error bundling decrypt script:', error)
     process.exit(1)
   }
 }
-
 
 buildDecryptBundle()
