@@ -1,7 +1,10 @@
 import { decryptFile } from '../services/encryptionService'
+import type { ContainerEntry } from '../utils/container'
+import { decodeContainer } from '../utils/container'
 import {
   clearError,
   clearStatus,
+  createFileListItem,
   initiateDownload,
   showError,
   showStatus,
@@ -13,14 +16,63 @@ import { withButtonLoading } from './withButtonLoading'
 type DecryptHandlerOptions = {
   decryptPasswordInput: HTMLInputElement
   decryptButton: HTMLButtonElement
+  decryptResults: HTMLDivElement
   payload: Payload
 }
 
 const DECRYPTION_FAILED_MESSAGE =
   'Decryption failed. Incorrect password or corrupted file'
 
+const renderTextEntry = (entry: ContainerEntry): HTMLElement => {
+  const wrapper = document.createElement('div')
+
+  const pre = document.createElement('pre')
+  const text = new TextDecoder().decode(entry.data)
+  pre.textContent = text
+
+  const copyButton = document.createElement('button')
+  copyButton.type = 'button'
+  copyButton.className = 'small-button'
+  copyButton.textContent = 'Copy'
+  copyButton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      copyButton.textContent = 'Copied'
+    } catch {
+      // Clipboard access can be unavailable (permissions, file:// contexts).
+      // The text stays visible and selectable, so just say so.
+      copyButton.textContent = 'Copy failed - select manually'
+    }
+  })
+
+  wrapper.append(pre, copyButton)
+  return wrapper
+}
+
+const renderFileEntries = (entries: ContainerEntry[]): HTMLElement => {
+  const list = document.createElement('ul')
+  list.className = 'file-list'
+
+  for (const entry of entries) {
+    const item = createFileListItem(entry.name, entry.data.length, {
+      label: 'Download',
+      onClick: () => {
+        initiateDownload(entry.data, entry.name)
+      },
+    })
+    list.appendChild(item)
+  }
+
+  return list
+}
+
 export const createDecryptHandler =
-  ({ decryptPasswordInput, decryptButton, payload }: DecryptHandlerOptions) =>
+  ({
+    decryptPasswordInput,
+    decryptButton,
+    decryptResults,
+    payload,
+  }: DecryptHandlerOptions) =>
   async () => {
     clearError()
     clearStatus()
@@ -33,7 +85,7 @@ export const createDecryptHandler =
 
     await withButtonLoading(
       decryptButton,
-      { idle: 'Decrypt File', loading: 'Decrypting...' },
+      { idle: 'Decrypt', loading: 'Decrypting...' },
       async () => {
         // atob throws on malformed base64, so a corrupted payload is funnelled
         // into the same inline-error path as a wrong password.
@@ -50,13 +102,45 @@ export const createDecryptHandler =
           decryptPassword,
         )
 
-        if (decryptResult.success) {
-          initiateDownload(decryptResult.value, payload.filename)
-          decryptPasswordInput.value = ''
-          showStatus('Decrypted - download started')
-        } else {
+        if (!decryptResult.success) {
           showError(DECRYPTION_FAILED_MESSAGE)
+          return
         }
+
+        let entries: ContainerEntry[]
+        try {
+          entries = decodeContainer(decryptResult.value)
+        } catch {
+          showError(DECRYPTION_FAILED_MESSAGE)
+          return
+        }
+
+        const textEntries = entries.filter((entry) => entry.type === 'text')
+        const fileEntries = entries.filter((entry) => entry.type === 'file')
+
+        decryptResults.innerHTML = ''
+        for (const entry of textEntries) {
+          decryptResults.appendChild(renderTextEntry(entry))
+        }
+        if (fileEntries.length > 0) {
+          decryptResults.appendChild(renderFileEntries(fileEntries))
+        }
+        decryptResults.hidden = false
+
+        // Parity with the old single-file behavior: a vault holding exactly
+        // one file and nothing else downloads immediately.
+        const autoDownload =
+          fileEntries.length === 1 && textEntries.length === 0
+        if (autoDownload) {
+          initiateDownload(fileEntries[0].data, fileEntries[0].name)
+        }
+
+        decryptPasswordInput.value = ''
+        showStatus(
+          autoDownload
+            ? 'Decrypted - download started'
+            : 'Decrypted - contents below',
+        )
       },
     )
   }

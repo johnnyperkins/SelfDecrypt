@@ -1,12 +1,13 @@
 <main class="card">
-  <h1>🔒 Encrypt a File</h1>
-  <p class="subtitle">Creates a self-decrypting HTML file you can share. Everything happens in your browser.</p>
+  <h1>🔒 Encrypt a Vault</h1>
+  <p class="subtitle">Creates a self-decrypting HTML file you can share. Add files, a text note, or both. Everything happens in your browser.</p>
 
   <div class="form">
-    <input type="file" id="fileInput">
-    <p id="selectedFileInfo" class="file-info" hidden></p>
+    <input type="file" id="fileInput" multiple>
+    <ul id="selectedFilesList" class="file-list" hidden></ul>
+    <textarea id="textInput" placeholder="Optional text note" rows="4"></textarea>
     <input type="password" id="passwordInput" placeholder="Password">
-    <button id="encryptButton">Encrypt File</button>
+    <button id="encryptButton">Encrypt</button>
   </div>
 
   <p id="errorMessage" class="error" hidden></p>

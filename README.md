@@ -13,11 +13,11 @@
 
 # SelfDecrypt
 
-**Turn any file into a password-protected, self-decrypting HTML file.** Pick a file, enter a
-password, get a single `SelfDecrypt.html` that carries both the ciphertext and the decryption app.
-Email it, Slack it, put it on a USB stick. The recipient opens it in any browser, types the
-password, and the original file falls back out. No app to install, no account, no server, no
-upload.
+**Turn files and text notes into a password-protected, self-decrypting HTML file.** Add one or
+more files, an optional text note, or both, enter a password, get a single `SelfDecrypt.html` that
+carries both the ciphertext and the decryption app. Email it, Slack it, put it on a USB stick. The
+recipient opens it in any browser, types the password, and the original contents fall back out. No
+app to install, no account, no server, no upload.
 
 **[Try it](https://johnnyperkins.github.io/SelfDecrypt/)**, or grab the
 [latest single-file build](https://github.com/johnnyperkins/SelfDecrypt/releases/latest) and use it
@@ -45,11 +45,13 @@ PGP, 7-Zip, or anything else.
   `SelfDecrypt.html` embeds the ciphertext inline and makes **zero network requests**, decryption
   also runs entirely in the recipient's browser.
 - **Self-cloning:** there is only one app. On load it looks for an embedded
-  `<script type="application/json" id="payload">` holding `{ filename, ciphertext }`. If it finds
-  one it shows the decrypt UI, otherwise it shows the encrypt UI. Encrypting a file serializes the
+  `<script type="application/json" id="payload">` holding `{ version, ciphertext }`. If it finds
+  one it shows the decrypt UI, otherwise it shows the encrypt UI. Encrypting serializes the
   page's own HTML (payload stripped first) and inserts a fresh payload block before `</body>`, so
-  every generated file is a full copy of the tool. The `<` character is JSON-escaped to `\u003c`, so
-  an adversarial filename can never break out of the payload script tag.
+  every generated file is a full copy of the tool. File names and the text note live inside the
+  encrypted container, so the page source leaks no metadata about the contents. The `<` character
+  is JSON-escaped to `\u003c`, so
+  the payload can never break out of its script tag.
 - **Mode toggle and blank copy:** because each generated file is the whole app, a payload-bearing
   clone can switch to encrypt mode ("Encrypt a file instead") and back, and the encrypt UI offers a
   "Download blank copy of this app" link that saves a payload-free `SelfDecrypt-app.html` for offline
@@ -62,14 +64,15 @@ PGP, 7-Zip, or anything else.
 ## Usage
 
 1. Open the app: <https://johnnyperkins.github.io/SelfDecrypt/>
-2. Pick a file and enter a password.
+2. Add one or more files, write an optional text note, and enter a password.
 3. Download the generated `SelfDecrypt.html`.
 4. Send that file to your recipient, and share the password through a separate channel.
 5. The recipient opens `SelfDecrypt.html` in any browser, enters the password, and gets the
-   original file back.
+   note and files back. A vault holding a single file downloads it immediately.
 
 Prefer the command line? The embedded ciphertext is a standard age file: pull the base64 payload
-out of the HTML and feed it to [`age --decrypt`](https://github.com/FiloSottile/age).
+out of the HTML and feed it to [`age --decrypt`](https://github.com/FiloSottile/age). The
+decrypted output is a small length-prefixed container holding the files and note.
 
 ## FAQ
 

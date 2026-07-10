@@ -13,16 +13,16 @@ const readJsonFromScript = (script: string): string => {
 
 describe('serializePayloadScript / parsePayloadJson', () => {
   it('round-trips a simple payload', () => {
-    const payload: Payload = { filename: 'a.txt', ciphertext: 'AAAA' }
+    const payload: Payload = { version: 2, ciphertext: 'AAAA' }
     const script = serializePayloadScript(payload)
     const result = parsePayloadJson(readJsonFromScript(script))
     expect(result).toEqual({ kind: 'present', payload })
   })
 
-  it('escapes < so an adversarial filename cannot break out of the script tag', () => {
+  it('escapes < so adversarial ciphertext cannot break out of the script tag', () => {
     const payload: Payload = {
-      filename: '</script><script>alert(1)</script>.txt',
-      ciphertext: 'AAAA',
+      version: 2,
+      ciphertext: '</script><script>alert(1)</script>',
     }
     const script = serializePayloadScript(payload)
     const json = readJsonFromScript(script)
@@ -36,14 +36,27 @@ describe('serializePayloadScript / parsePayloadJson', () => {
     expect(parsePayloadJson('{not json')).toEqual({ kind: 'corrupt' })
   })
 
-  it('reports corrupt when a field is missing', () => {
-    expect(parsePayloadJson('{"filename":"a.txt"}')).toEqual({
+  it('reports corrupt when version is missing', () => {
+    expect(parsePayloadJson('{"ciphertext":"AAAA"}')).toEqual({
       kind: 'corrupt',
     })
   })
 
-  it('reports corrupt when a field is the wrong type', () => {
-    expect(parsePayloadJson('{"filename":"a.txt","ciphertext":123}')).toEqual({
+  it('reports corrupt when version is not 2', () => {
+    expect(parsePayloadJson('{"version":1,"ciphertext":"AAAA"}')).toEqual({
+      kind: 'corrupt',
+    })
+    expect(parsePayloadJson('{"version":"2","ciphertext":"AAAA"}')).toEqual({
+      kind: 'corrupt',
+    })
+  })
+
+  it('reports corrupt when ciphertext is missing', () => {
+    expect(parsePayloadJson('{"version":2}')).toEqual({ kind: 'corrupt' })
+  })
+
+  it('reports corrupt when ciphertext is the wrong type', () => {
+    expect(parsePayloadJson('{"version":2,"ciphertext":123}')).toEqual({
       kind: 'corrupt',
     })
   })
@@ -55,7 +68,7 @@ describe('serializePayloadScript / parsePayloadJson', () => {
 
   it('round-trips a large multi-MB ciphertext', () => {
     const payload: Payload = {
-      filename: 'big.bin',
+      version: 2,
       ciphertext: 'a'.repeat(3 * 1024 * 1024),
     }
     const script = serializePayloadScript(payload)

@@ -1,28 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { EncryptionError, decryptFile, encryptFile } from './encryptionService'
+import { EncryptionError, decryptFile, encryptBytes } from './encryptionService'
 import type {
   EncryptionResultFailure,
   EncryptionResultSuccess,
 } from './encryptionService'
 
-const createMockFile = (content: string): File => {
-  const blob = new Blob([content], { type: 'text/plain' })
-  return Object.assign(blob, {
-    name: 'secrets.txt',
-    lastModified: Date.now(),
-  }) as File
-}
-
 describe('encryption utils', () => {
-  describe('encryptFile & decryptFile', () => {
-    it('encrypts and decrypts a file', async () => {
-      const fileContent = 'plain text oh no!'
-      const file = createMockFile(fileContent)
+  describe('encryptBytes & decryptFile', () => {
+    it('encrypts and decrypts bytes', async () => {
+      const content = 'plain text oh no!'
+      const bytes = new TextEncoder().encode(content)
       const password = 'theywillneverguessthis'
 
       // encrypt
-      const encryptedResult = (await encryptFile(
-        file,
+      const encryptedResult = (await encryptBytes(
+        bytes,
         password,
       )) as EncryptionResultSuccess
       expect(encryptedResult.success).toBe(true)
@@ -34,17 +26,16 @@ describe('encryption utils', () => {
         password,
       )) as EncryptionResultSuccess
       expect(decryptedResult.success).toBe(true)
-      expect(new TextDecoder().decode(decryptedResult.value)).toEqual(
-        fileContent,
-      )
+      expect(decryptedResult.value).toBeInstanceOf(Uint8Array)
+      expect(new TextDecoder().decode(decryptedResult.value)).toEqual(content)
     })
   })
 
-  describe('encryptFile', () => {
+  describe('encryptBytes', () => {
     it('returns EncryptionFailed on error', async () => {
-      const data = Symbol('Boom!')
+      const data = null
       const password = 'whoCares?'
-      const result = (await encryptFile(
+      const result = (await encryptBytes(
         // @ts-expect-error testing invalid data to cause failure
         data,
         password,
@@ -57,13 +48,13 @@ describe('encryption utils', () => {
 
   describe('decryptFile', () => {
     it('returns a DecryptionFailed error result if decryption fails due to incorrect password', async () => {
-      const file = createMockFile('wow')
+      const bytes = new TextEncoder().encode('wow')
       const password = 'guess_me'
       const wrongPassword = 'is-it-this'
 
       // encrypt
-      const encryptResult = (await encryptFile(
-        file,
+      const encryptResult = (await encryptBytes(
+        bytes,
         password,
       )) as EncryptionResultSuccess
       expect(encryptResult.success).toBe(true)

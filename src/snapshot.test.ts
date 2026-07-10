@@ -21,7 +21,7 @@ describe('capturePageState', () => {
   })
 
   it('reads a present payload and strips it from the snapshot', () => {
-    const payload: Payload = { filename: 'a.txt', ciphertext: 'AAAA' }
+    const payload: Payload = { version: 2, ciphertext: 'AAAA' }
     const doc = parseDoc(
       `<!DOCTYPE html><html><body><h1>Hi</h1>${serializePayloadScript(
         payload,
@@ -41,9 +41,11 @@ describe('capturePageState', () => {
   })
 
   it('produces a snapshot that round-trips through insert + re-parse', () => {
+    // A ciphertext containing '</script>' exercises the '<' escaping that
+    // keeps the payload block from terminating the script element early.
     const payload: Payload = {
-      filename: '</script><img src=x>.txt',
-      ciphertext: 'Zm9vYmFy',
+      version: 2,
+      ciphertext: '</script><img src=x>',
     }
     const doc = parseDoc(
       '<!DOCTYPE html><html><body><h1>App</h1></body></html>',
@@ -58,7 +60,7 @@ describe('capturePageState', () => {
 })
 
 describe('insertPayloadIntoSnapshot', () => {
-  const payload: Payload = { filename: 'a.txt', ciphertext: 'AAAA' }
+  const payload: Payload = { version: 2, ciphertext: 'AAAA' }
 
   it('inserts the payload block immediately before </body>', () => {
     const snapshot = '<!DOCTYPE html>\n<html><body><h1>Hi</h1></body></html>'

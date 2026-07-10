@@ -1,6 +1,11 @@
-export type Payload = { filename: string; ciphertext: string }
+export type Payload = { version: 2; ciphertext: string }
 
 export const PAYLOAD_ID = 'payload'
+
+export const makePayload = (ciphertext: string): Payload => ({
+  version: 2,
+  ciphertext,
+})
 
 export const serializePayloadScript = (payload: Payload): string =>
   `<script type="application/json" id="${PAYLOAD_ID}">${JSON.stringify(
@@ -18,12 +23,12 @@ export const parsePayloadJson = (raw: string): PayloadReadResult => {
     if (
       typeof parsed === 'object' &&
       parsed !== null &&
-      typeof parsed.filename === 'string' &&
+      parsed.version === 2 &&
       typeof parsed.ciphertext === 'string'
     ) {
       return {
         kind: 'present',
-        payload: { filename: parsed.filename, ciphertext: parsed.ciphertext },
+        payload: { version: 2, ciphertext: parsed.ciphertext },
       }
     }
     return { kind: 'corrupt' }

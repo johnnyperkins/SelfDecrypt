@@ -2,15 +2,13 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { boot } from './boot'
+import { yieldToPaint } from './ui/withButtonLoading'
 import type { Payload } from './utils/payload'
 
 const SNAPSHOT =
   '<!DOCTYPE html>\n<html><head></head><body><script>1</script></body></html>'
 
-const payload: Payload = { filename: 'secret.txt', ciphertext: 'AAAA' }
-
-const flush = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, 0))
+const payload: Payload = { version: 2, ciphertext: 'AAAA' }
 
 const queryId = <T extends HTMLElement>(id: string): T | null =>
   document.getElementById(id) as T | null
@@ -24,12 +22,15 @@ describe('boot', () => {
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   })
 
-  it('renders the decrypt UI with the filename when a payload is present', () => {
+  it('renders the decrypt UI with a generic vault label and size when a payload is present', () => {
     boot({ kind: 'present', payload }, SNAPSHOT)
 
     expect(queryId('decryptButton')).not.toBeNull()
     expect(queryId('encryptButton')).toBeNull()
-    expect(queryId('decryptFilename')?.textContent).toBe('secret.txt')
+    // 'AAAA' is 4 base64 chars, approximately 3 bytes.
+    expect(queryId('decryptVaultInfo')?.textContent).toBe(
+      'Encrypted vault (3 B)',
+    )
   })
 
   it('renders the encrypt UI with no footer links when there is no payload', () => {
@@ -60,7 +61,7 @@ describe('boot', () => {
 
     back!.click()
     expect(queryId('decryptButton')).not.toBeNull()
-    expect(queryId('decryptFilename')?.textContent).toBe('secret.txt')
+    expect(queryId('decryptVaultInfo')?.textContent).toMatch(/encrypted vault/i)
   })
 
   it('downloads an empty copy (payload-free) from a clone, and hides the link otherwise', async () => {
@@ -81,7 +82,7 @@ describe('boot', () => {
     expect(downloadAppLink?.hidden).toBe(false)
 
     downloadAppLink!.dispatchEvent(new Event('click'))
-    await flush()
+    await yieldToPaint()
 
     expect(clickSpy).toHaveBeenCalled()
     const downloaded = await blobs[blobs.length - 1].text()
