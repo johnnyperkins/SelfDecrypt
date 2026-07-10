@@ -1,14 +1,16 @@
 <main class="card">
-  <h1>🔒 Decrypt Your File</h1>
-  <p class="subtitle">This page contains an encrypted file: <strong id="decryptFilename"></strong></p>
+  <h1>🔒 Decrypt Your Vault</h1>
+  <p class="subtitle">This page contains an <strong id="decryptVaultInfo"></strong></p>
 
   <div class="form">
     <input type="password" id="decryptPassword" placeholder="Password" autofocus>
-    <button id="decryptButton">Decrypt File</button>
+    <button id="decryptButton">Decrypt</button>
   </div>
 
   <p id="errorMessage" class="error" hidden></p>
   <p id="statusMessage" class="status" hidden></p>
+
+  <div id="decryptResults" class="results" hidden></div>
 
   <footer class="app-footer">
     <a id="switchToEncrypt" href="#">Encrypt a file instead</a>

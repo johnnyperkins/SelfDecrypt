@@ -1,6 +1,6 @@
 import { type ButtonLoadingTexts, setButtonLoading } from '../utils/dom'
 
-const yieldToPaint = (): Promise<void> =>
+export const yieldToPaint = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 0))
 
 export const withButtonLoading = async (

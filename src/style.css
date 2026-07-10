@@ -95,11 +95,65 @@ button:disabled {
   cursor: default;
 }
 
-.file-info {
+
+textarea {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.9rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.file-list {
   margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
   font-size: 0.85rem;
-  opacity: 0.75;
+  text-align: left;
+}
+
+.file-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.file-list .file-name {
+  flex: 1;
   word-break: break-all;
+}
+
+.file-list .file-size {
+  opacity: 0.6;
+  white-space: nowrap;
+}
+
+.small-button {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.results pre {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .error {

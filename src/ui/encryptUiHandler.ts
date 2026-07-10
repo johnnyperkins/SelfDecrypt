@@ -1,56 +1,130 @@
 import { getSelfHtmlOrShowError } from '../selfHtml'
-import { encryptFile } from '../services/encryptionService'
+import { encryptBytes } from '../services/encryptionService'
 import { insertPayloadIntoSnapshot } from '../snapshot'
+import type { ContainerEntry } from '../utils/container'
+import { encodeContainer } from '../utils/container'
 import {
   clearError,
   clearStatus,
   createDownloadLink,
+  createFileListItem,
   showError,
   showStatus,
 } from '../utils/dom'
 import { uint8ArrayToBase64 } from '../utils/encoding'
+import { makePayload } from '../utils/payload'
 import { withButtonLoading } from './withButtonLoading'
 
 type EncryptHandlerOptions = {
   fileInput: HTMLInputElement
+  textInput: HTMLTextAreaElement
   passwordInput: HTMLInputElement
+  selectedFilesList: HTMLUListElement
   downloadLinkContainer: HTMLDivElement
   downloadLink: HTMLAnchorElement
   encryptButton: HTMLButtonElement
   getSelfHtml: () => Promise<string>
 }
 
-export const createEncryptHandler =
-  ({
-    fileInput,
-    passwordInput,
-    downloadLinkContainer,
-    downloadLink,
-    encryptButton,
-    getSelfHtml,
-  }: EncryptHandlerOptions) =>
-  async () => {
+export type EncryptHandler = {
+  handleFilesSelected: () => void
+  handleEncrypt: () => Promise<void>
+}
+
+export const createEncryptHandler = ({
+  fileInput,
+  textInput,
+  passwordInput,
+  selectedFilesList,
+  downloadLinkContainer,
+  downloadLink,
+  encryptButton,
+  getSelfHtml,
+}: EncryptHandlerOptions): EncryptHandler => {
+  // Files accumulate across picker invocations; the input is reset after each
+  // pick so selecting the same file twice still fires a change event.
+  const selectedFiles: File[] = []
+
+  const renderFileList = (): void => {
+    selectedFilesList.innerHTML = ''
+    selectedFilesList.hidden = selectedFiles.length === 0
+
+    for (const file of selectedFiles) {
+      const item = createFileListItem(file.name, file.size, {
+        label: 'Remove',
+        onClick: () => {
+          selectedFiles.splice(selectedFiles.indexOf(file), 1)
+          renderFileList()
+        },
+      })
+      selectedFilesList.appendChild(item)
+    }
+  }
+
+  const handleFilesSelected = (): void => {
+    for (const file of fileInput.files ?? []) {
+      // A re-added name replaces the previous pick instead of duplicating it.
+      const existingIndex = selectedFiles.findIndex(
+        (existing) => existing.name === file.name,
+      )
+      if (existingIndex === -1) {
+        selectedFiles.push(file)
+      } else {
+        selectedFiles[existingIndex] = file
+      }
+    }
+    fileInput.value = ''
+    renderFileList()
+  }
+
+  const handleEncrypt = async (): Promise<void> => {
     clearError()
     clearStatus()
 
-    const file = fileInput.files?.[0]
+    const text = textInput.value
     const password = passwordInput.value
 
-    if (!file || !password) {
-      showError('Please select a file and enter a password')
+    if (selectedFiles.length === 0 && text.trim() === '') {
+      showError('Please add at least one file or a text note')
+      return
+    }
+    if (!password) {
+      showError('Please enter a password')
       return
     }
 
     await withButtonLoading(
       encryptButton,
-      { idle: 'Encrypt File', loading: 'Encrypting...' },
+      { idle: 'Encrypt', loading: 'Encrypting...' },
       async () => {
         // Encryption and self-HTML retrieval are independent, so they run in
         // parallel (in dev the first getSelfHtml call triggers a full build).
         const selfHtmlPromise = getSelfHtml()
         selfHtmlPromise.catch(() => {}) // handled below; avoids an unhandled rejection if encryption fails first
 
-        const encryptResult = await encryptFile(file, password)
+        const entries: ContainerEntry[] = []
+        if (text.trim() !== '') {
+          entries.push({
+            type: 'text',
+            name: '',
+            data: new TextEncoder().encode(text),
+          })
+        }
+        const fileBuffers = await Promise.all(
+          selectedFiles.map((file) => file.arrayBuffer()),
+        )
+        for (const [index, file] of selectedFiles.entries()) {
+          entries.push({
+            type: 'file',
+            name: file.name,
+            data: new Uint8Array(fileBuffers[index]),
+          })
+        }
+
+        const encryptResult = await encryptBytes(
+          encodeContainer(entries),
+          password,
+        )
 
         if (!encryptResult.success) {
           showError('Encryption failed. See console for details')
@@ -65,10 +139,10 @@ export const createEncryptHandler =
           return
         }
 
-        const clone = insertPayloadIntoSnapshot(selfHtml, {
-          filename: file.name,
-          ciphertext: uint8ArrayToBase64(encryptResult.value),
-        })
+        const clone = insertPayloadIntoSnapshot(
+          selfHtml,
+          makePayload(uint8ArrayToBase64(encryptResult.value)),
+        )
 
         createDownloadLink(
           clone,
@@ -82,3 +156,6 @@ export const createEncryptHandler =
       },
     )
   }
+
+  return { handleFilesSelected, handleEncrypt }
+}

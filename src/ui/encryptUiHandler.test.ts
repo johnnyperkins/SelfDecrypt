@@ -1,36 +1,44 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { encryptFile } from '../services/encryptionService'
+import { encryptBytes } from '../services/encryptionService'
 import { capturePageState } from '../snapshot'
 import encryptTemplate from '../templates/encryptTemplate.html?raw'
+import { decodeContainer } from '../utils/container'
 import { getEncryptPageElements, getRequiredElement } from '../utils/dom'
 import { createEncryptHandler } from './encryptUiHandler'
+import { yieldToPaint } from './withButtonLoading'
 
 vi.mock('../services/encryptionService', () => ({
-  encryptFile: vi.fn(),
+  encryptBytes: vi.fn(),
 }))
 
-const encryptFileMock = vi.mocked(encryptFile)
+const encryptBytesMock = vi.mocked(encryptBytes)
 
 const SELF_HTML =
   '<!DOCTYPE html>\n<html><head></head><body><h1>App</h1></body></html>'
 
-const setSelectedFile = (input: HTMLInputElement, file: File | null): void => {
+const setPickerFiles = (input: HTMLInputElement, files: File[]): void => {
   Object.defineProperty(input, 'files', {
     configurable: true,
-    value: file ? [file] : [],
+    value: files,
   })
 }
 
 const buildHandler = (getSelfHtml = vi.fn().mockResolvedValue(SELF_HTML)) => {
   const elements = getEncryptPageElements()
-  const handler = createEncryptHandler({ ...elements, getSelfHtml })
-  return { elements, handler, getSelfHtml }
+  const handlers = createEncryptHandler({ ...elements, getSelfHtml })
+  return { elements, ...handlers, getSelfHtml }
 }
 
-const flushMacrotasks = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, 0))
+const pickFiles = (
+  elements: ReturnType<typeof getEncryptPageElements>,
+  handleFilesSelected: () => void,
+  files: File[],
+): void => {
+  setPickerFiles(elements.fileInput, files)
+  handleFilesSelected()
+}
 
 // Reads the embedded payload out of a generated clone via the production
 // extraction path (capturePageState) instead of a bespoke string slicer.
@@ -45,33 +53,96 @@ describe('createEncryptHandler', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
   })
 
-  it('shows an inline error when no file is selected', async () => {
-    const { elements, handler } = buildHandler()
-    setSelectedFile(elements.fileInput, null)
+  it('shows an inline error when there are no files and no text', async () => {
+    const { elements, handleEncrypt } = buildHandler()
+    elements.textInput.value = '   '
     elements.passwordInput.value = 'pw'
 
-    await handler()
+    await handleEncrypt()
 
     const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
     expect(error.hidden).toBe(false)
-    expect(error.textContent).toMatch(/select a file/i)
-    expect(encryptFileMock).not.toHaveBeenCalled()
+    expect(error.textContent).toMatch(/at least one file or a text note/i)
+    expect(encryptBytesMock).not.toHaveBeenCalled()
   })
 
   it('shows an inline error when no password is entered', async () => {
-    const { elements, handler } = buildHandler()
-    setSelectedFile(elements.fileInput, new File(['x'], 'a.txt'))
+    const { elements, handleEncrypt, handleFilesSelected } = buildHandler()
+    pickFiles(elements, handleFilesSelected, [new File(['x'], 'a.txt')])
     elements.passwordInput.value = ''
 
-    await handler()
+    await handleEncrypt()
 
     const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
     expect(error.hidden).toBe(false)
-    expect(encryptFileMock).not.toHaveBeenCalled()
+    expect(encryptBytesMock).not.toHaveBeenCalled()
   })
 
-  it('embeds the payload into the self HTML and shows the download link on success', async () => {
-    encryptFileMock.mockResolvedValue({
+  it('accumulates files across picker invocations and renders the list', () => {
+    const { elements, handleFilesSelected } = buildHandler()
+
+    pickFiles(elements, handleFilesSelected, [new File(['aa'], 'a.txt')])
+    pickFiles(elements, handleFilesSelected, [new File(['bbbb'], 'b.txt')])
+
+    const items = elements.selectedFilesList.querySelectorAll('li')
+    expect(elements.selectedFilesList.hidden).toBe(false)
+    expect(items).toHaveLength(2)
+    expect(items[0].textContent).toContain('a.txt')
+    expect(items[0].textContent).toContain('2 B')
+    expect(items[1].textContent).toContain('b.txt')
+    expect(items[1].textContent).toContain('4 B')
+  })
+
+  it('replaces a file when the same name is added again', () => {
+    const { elements, handleFilesSelected } = buildHandler()
+
+    pickFiles(elements, handleFilesSelected, [new File(['aa'], 'a.txt')])
+    pickFiles(elements, handleFilesSelected, [new File(['aaaaaa'], 'a.txt')])
+
+    const items = elements.selectedFilesList.querySelectorAll('li')
+    expect(items).toHaveLength(1)
+    expect(items[0].textContent).toContain('6 B')
+  })
+
+  it('removes a file from the list via its remove button', () => {
+    const { elements, handleFilesSelected } = buildHandler()
+    pickFiles(elements, handleFilesSelected, [
+      new File(['aa'], 'a.txt'),
+      new File(['bb'], 'b.txt'),
+    ])
+
+    const removeButtons = elements.selectedFilesList.querySelectorAll('button')
+    removeButtons[0].click()
+
+    const items = elements.selectedFilesList.querySelectorAll('li')
+    expect(items).toHaveLength(1)
+    expect(items[0].textContent).toContain('b.txt')
+
+    elements.selectedFilesList.querySelector('button')?.click()
+    expect(elements.selectedFilesList.hidden).toBe(true)
+  })
+
+  it('encrypts a text-only vault', async () => {
+    encryptBytesMock.mockResolvedValue({
+      success: true,
+      value: new Uint8Array([1, 2, 3]),
+    })
+    const { elements, handleEncrypt } = buildHandler()
+    elements.textInput.value = 'my secret note'
+    elements.passwordInput.value = 'pw'
+
+    await handleEncrypt()
+
+    expect(encryptBytesMock).toHaveBeenCalledOnce()
+    const entries = decodeContainer(encryptBytesMock.mock.calls[0][0])
+    expect(entries).toHaveLength(1)
+    expect(entries[0].type).toBe('text')
+    expect(entries[0].name).toBe('')
+    expect(new TextDecoder().decode(entries[0].data)).toBe('my secret note')
+  })
+
+  it('encrypts a mixed vault with the text entry first, then embeds the payload', async () => {
+    encryptBytesMock.mockResolvedValue({
       success: true,
       value: new Uint8Array([1, 2, 3]),
     })
@@ -81,13 +152,25 @@ describe('createEncryptHandler', () => {
       return 'blob:test'
     })
 
-    const { elements, handler } = buildHandler()
-    setSelectedFile(elements.fileInput, new File(['data'], 'secret.txt'))
+    const { elements, handleEncrypt, handleFilesSelected } = buildHandler()
+    pickFiles(elements, handleFilesSelected, [
+      new File(['data'], 'secret.txt'),
+      new File(['more'], 'other.bin'),
+    ])
+    elements.textInput.value = 'note'
     elements.passwordInput.value = 'pw'
 
-    await handler()
+    await handleEncrypt()
 
-    expect(encryptFileMock).toHaveBeenCalledOnce()
+    expect(encryptBytesMock).toHaveBeenCalledOnce()
+    const entries = decodeContainer(encryptBytesMock.mock.calls[0][0])
+    expect(entries.map((entry) => [entry.type, entry.name])).toEqual([
+      ['text', ''],
+      ['file', 'secret.txt'],
+      ['file', 'other.bin'],
+    ])
+    expect(new TextDecoder().decode(entries[1].data)).toBe('data')
+
     expect(elements.downloadLinkContainer.style.display).toBe('block')
     expect(elements.downloadLink.download).toBe('SelfDecrypt.html')
     expect(elements.passwordInput.value).toBe('')
@@ -97,7 +180,8 @@ describe('createEncryptHandler', () => {
     const parsed = readClonePayload(cloneText)
     expect(parsed.kind).toBe('present')
     if (parsed.kind === 'present') {
-      expect(parsed.payload.filename).toBe('secret.txt')
+      expect(parsed.payload.version).toBe(2)
+      expect(parsed.payload.ciphertext.length).toBeGreaterThan(0)
     }
 
     const status = getRequiredElement<HTMLParagraphElement>('statusMessage')
@@ -106,15 +190,15 @@ describe('createEncryptHandler', () => {
   })
 
   it('shows an error and re-enables the button on encryption failure', async () => {
-    encryptFileMock.mockResolvedValue({
+    encryptBytesMock.mockResolvedValue({
       success: false,
       error: 'EncryptionFailed' as never,
     })
-    const { elements, handler } = buildHandler()
-    setSelectedFile(elements.fileInput, new File(['data'], 'secret.txt'))
+    const { elements, handleEncrypt, handleFilesSelected } = buildHandler()
+    pickFiles(elements, handleFilesSelected, [new File(['data'], 'secret.txt')])
     elements.passwordInput.value = 'pw'
 
-    await handler()
+    await handleEncrypt()
 
     const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
     expect(error.hidden).toBe(false)
@@ -124,16 +208,17 @@ describe('createEncryptHandler', () => {
   })
 
   it('surfaces a getSelfHtml failure as an inline error', async () => {
-    encryptFileMock.mockResolvedValue({
+    encryptBytesMock.mockResolvedValue({
       success: true,
       value: new Uint8Array([1, 2, 3]),
     })
     const getSelfHtml = vi.fn().mockRejectedValue(new Error('no dev server'))
-    const { elements, handler } = buildHandler(getSelfHtml)
-    setSelectedFile(elements.fileInput, new File(['data'], 'secret.txt'))
+    const { elements, handleEncrypt, handleFilesSelected } =
+      buildHandler(getSelfHtml)
+    pickFiles(elements, handleFilesSelected, [new File(['data'], 'secret.txt')])
     elements.passwordInput.value = 'pw'
 
-    await handler()
+    await handleEncrypt()
 
     const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
     expect(error.hidden).toBe(false)
@@ -146,17 +231,17 @@ describe('createEncryptHandler', () => {
       success: true
       value: Uint8Array
     }) => void = () => {}
-    encryptFileMock.mockReturnValue(
+    encryptBytesMock.mockReturnValue(
       new Promise((resolve) => {
         resolveEncrypt = resolve
       }),
     )
-    const { elements, handler } = buildHandler()
-    setSelectedFile(elements.fileInput, new File(['data'], 'secret.txt'))
+    const { elements, handleEncrypt, handleFilesSelected } = buildHandler()
+    pickFiles(elements, handleFilesSelected, [new File(['data'], 'secret.txt')])
     elements.passwordInput.value = 'pw'
 
-    const pending = handler()
-    await flushMacrotasks()
+    const pending = handleEncrypt()
+    await yieldToPaint()
     expect(elements.encryptButton.disabled).toBe(true)
 
     resolveEncrypt({ success: true, value: new Uint8Array([1]) })

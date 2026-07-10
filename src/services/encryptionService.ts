@@ -13,16 +13,15 @@ export type EncryptionResultFailure = { success: false; error: EncryptionError }
 
 export type EncryptionResult = EncryptionResultSuccess | EncryptionResultFailure
 
-export const encryptFile = async (
-  file: File,
+export const encryptBytes = async (
+  bytes: Uint8Array,
   password: string,
 ): Promise<EncryptionResult> => {
   try {
     const encrypter = new Encrypter()
     encrypter.setPassphrase(password)
 
-    const fileBuffer = await file.arrayBuffer()
-    const encryptedBytes = await encrypter.encrypt(new Uint8Array(fileBuffer))
+    const encryptedBytes = await encrypter.encrypt(bytes)
     return { success: true, value: encryptedBytes }
   } catch (error) {
     console.error(error)

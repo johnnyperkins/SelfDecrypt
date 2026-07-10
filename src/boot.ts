@@ -11,6 +11,7 @@ import {
   initiateDownload,
   showError,
 } from './utils/dom'
+import { approximateBase64Bytes } from './utils/encoding'
 import type { Payload, PayloadReadResult } from './utils/payload'
 
 const submitOnEnter = (input: HTMLInputElement, handler: () => void): void => {
@@ -31,14 +32,21 @@ export const boot = (
   const showDecryptUi = (payload: Payload): void => {
     document.body.innerHTML = decryptTemplate
 
-    const { decryptPasswordInput, decryptButton, decryptFilename } =
-      getDecryptPageElements()
+    const {
+      decryptPasswordInput,
+      decryptButton,
+      decryptVaultInfo,
+      decryptResults,
+    } = getDecryptPageElements()
 
-    decryptFilename.textContent = payload.filename
+    // The base64 ciphertext is the only size signal available pre-decrypt.
+    const approximateBytes = approximateBase64Bytes(payload.ciphertext)
+    decryptVaultInfo.textContent = `Encrypted vault (${formatFileSize(approximateBytes)})`
 
     const handleDecrypt = createDecryptHandler({
       decryptPasswordInput,
       decryptButton,
+      decryptResults,
       payload,
     })
 
@@ -61,16 +69,19 @@ export const boot = (
 
     const {
       fileInput,
+      textInput,
       passwordInput,
       encryptButton,
-      selectedFileInfo,
+      selectedFilesList,
       downloadLinkContainer,
       downloadLink,
     } = getEncryptPageElements()
 
-    const handleEncrypt = createEncryptHandler({
+    const { handleEncrypt, handleFilesSelected } = createEncryptHandler({
       fileInput,
+      textInput,
       passwordInput,
+      selectedFilesList,
       downloadLinkContainer,
       downloadLink,
       encryptButton,
@@ -80,13 +91,7 @@ export const boot = (
     encryptButton.addEventListener('click', handleEncrypt)
     submitOnEnter(passwordInput, handleEncrypt)
 
-    fileInput.addEventListener('change', () => {
-      const file = fileInput.files?.[0]
-      selectedFileInfo.textContent = file
-        ? `${file.name} (${formatFileSize(file.size)})`
-        : ''
-      selectedFileInfo.hidden = !file
-    })
+    fileInput.addEventListener('change', handleFilesSelected)
 
     // Both footer links only make sense in a generated file: "back to decrypt"
     // needs a payload to return to, and an empty copy of a document that is

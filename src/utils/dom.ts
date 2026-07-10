@@ -37,10 +37,10 @@ export const getRequiredElement = <T extends HTMLElement>(id: string): T => {
 
 export const getEncryptPageElements = () => ({
   fileInput: getRequiredElement<HTMLInputElement>('fileInput'),
+  textInput: getRequiredElement<HTMLTextAreaElement>('textInput'),
   passwordInput: getRequiredElement<HTMLInputElement>('passwordInput'),
   encryptButton: getRequiredElement<HTMLButtonElement>('encryptButton'),
-  selectedFileInfo:
-    getRequiredElement<HTMLParagraphElement>('selectedFileInfo'),
+  selectedFilesList: getRequiredElement<HTMLUListElement>('selectedFilesList'),
   downloadLinkContainer: getRequiredElement<HTMLDivElement>(
     'downloadLinkContainer',
   ),
@@ -50,7 +50,8 @@ export const getEncryptPageElements = () => ({
 export const getDecryptPageElements = () => ({
   decryptPasswordInput: getRequiredElement<HTMLInputElement>('decryptPassword'),
   decryptButton: getRequiredElement<HTMLButtonElement>('decryptButton'),
-  decryptFilename: getRequiredElement<HTMLElement>('decryptFilename'),
+  decryptVaultInfo: getRequiredElement<HTMLElement>('decryptVaultInfo'),
+  decryptResults: getRequiredElement<HTMLDivElement>('decryptResults'),
 })
 
 const showMessage = (id: string, message: string): void => {
@@ -87,6 +88,31 @@ export const formatFileSize = (bytes: number): string => {
     unitIndex++
   }
   return `${size.toFixed(1)} ${units[unitIndex]}`
+}
+
+export const createFileListItem = (
+  name: string,
+  sizeBytes: number,
+  action: { label: string; onClick: () => void },
+): HTMLLIElement => {
+  const item = document.createElement('li')
+
+  const nameSpan = document.createElement('span')
+  nameSpan.className = 'file-name'
+  nameSpan.textContent = name
+
+  const sizeSpan = document.createElement('span')
+  sizeSpan.className = 'file-size'
+  sizeSpan.textContent = formatFileSize(sizeBytes)
+
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'small-button'
+  button.textContent = action.label
+  button.addEventListener('click', action.onClick)
+
+  item.append(nameSpan, sizeSpan, button)
+  return item
 }
 
 export type ButtonLoadingTexts = { idle: string; loading: string }
