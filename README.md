@@ -6,18 +6,26 @@
 ██████╔╝███████╗███████╗██║     ██████╔╝███████╗╚██████╗██║  ██║   ██║   ██║        ██║
 ╚═════╝ ╚══════╝╚══════╝╚═╝     ╚═════╝ ╚══════╝ ╚═════╝╚═╝  ╚═╝   ╚═╝   ╚═╝        ╚═╝
 
-   📄 file  ──▶  🔒 encrypt  ──▶  📦 Self.html  ──▶  🔓 password  ──▶  📄 file
-              (age · scrypt)      send it          in any browser     back out
+   📄 file  ──▶  🔒 encrypt  ──▶  📦  SelfDecrypt.html  ──▶  🔓 password  ──▶  📄 file
 
               everything runs in the browser · zero servers · zero network
 ```
 
 # SelfDecrypt
 
-SelfDecrypt encrypts a file in your browser and packages it into a single, self-contained
-`SelfDecrypt.html`. Send that one HTML file to someone, and all they need to open it is a web
-browser, no app to install, no account, no server. They enter the password you shared out of
-band, and the original file downloads back out.
+**Turn any file into a password-protected, self-decrypting HTML file.** Pick a file, enter a
+password, get a single `SelfDecrypt.html` that carries both the ciphertext and the decryption app.
+Email it, Slack it, put it on a USB stick. The recipient opens it in any browser, types the
+password, and the original file falls back out. No app to install, no account, no server, no
+upload.
+
+**[Try it](https://johnnyperkins.github.io/SelfDecrypt/)**, or grab the
+[latest single-file build](https://github.com/johnnyperkins/SelfDecrypt/releases/latest) and use it
+offline.
+
+Good for: sharing passwords with non-technical people, digital-inheritance and emergency
+instructions, 2FA recovery codes, or password-protecting sensitive documents without installing
+PGP, 7-Zip, or anything else.
 
 ## How it works
 
@@ -60,11 +68,33 @@ band, and the original file downloads back out.
 5. The recipient opens `SelfDecrypt.html` in any browser, enters the password, and gets the
    original file back.
 
+Prefer the command line? The embedded ciphertext is a standard age file: pull the base64 payload
+out of the HTML and feed it to [`age --decrypt`](https://github.com/FiloSottile/age).
+
+## FAQ
+
+**Is it safe to send the HTML file over email or chat?**
+Yes, that's the point. Without the password, an attacker faces scrypt key derivation and
+authenticated ChaCha20-Poly1305. Just share the password through a different channel than the file.
+
+**Does it work offline?**
+Completely. Zero network requests in either direction.
+
+**Is there a file size limit?**
+JavaScript engines cap strings around 512 MB and the ciphertext is base64-encoded into one HTML
+document, so files up to a few hundred megabytes work. Your movie collection does not.
+
+**Why age instead of AES-GCM / PBKDF2 like similar tools?**
+age is a scrutinized, standardized format maintained by professional cryptographers, its scrypt
+KDF is memory-hard (stronger against GPU cracking than PBKDF2), and your files stay recoverable
+with the independent `age` CLI forever.
+
 ## Development
 
 ```bash
 npm install
-npm run dev     # start the authoring app with HMR
-npm test        # run the vitest suite
-npm run build   # produce the single-file dist/index.html
+npm run dev       # start the authoring app with HMR
+npm test          # vitest suite
+npm run test:e2e  # playwright e2e suite
+npm run build     # produce the single-file dist/index.html
 ```
