@@ -6,7 +6,7 @@
 ██████╔╝███████╗███████╗██║     ██████╔╝███████╗╚██████╗██║  ██║   ██║   ██║        ██║
 ╚═════╝ ╚══════╝╚══════╝╚═╝     ╚═════╝ ╚══════╝ ╚═════╝╚═╝  ╚═╝   ╚═╝   ╚═╝        ╚═╝
 
-   📄 file  ──▶  🔒 encrypt  ──▶  📦  SelfDecrypt.html  ──▶  🔓 password  ──▶  📄 file
+📄 anything  ──▶  🔒 encrypt  ──▶  📦  SelfDecrypt.html  ──▶  🔓 password  ──▶  📄 anything
 
               everything runs in the browser · zero servers · zero network
 ```
@@ -25,10 +25,25 @@ offline.
 
 Good for: sharing passwords with non-technical people, digital-inheritance and emergency
 instructions, 2FA recovery codes, or password-protecting sensitive documents without installing
-PGP, 7-Zip, or anything else.
+PGP, 7-Zip, or anything else. It also makes a great travel backup: encrypt copies of your passport,
+documents, and key phone numbers, host the file anywhere public, and if you lose every device you
+can still get to them from any borrowed browser with nothing but your password.
 
 ## How it works
 
+- **Fully client-side:** encryption happens entirely in your browser. The generated
+  `SelfDecrypt.html` embeds the ciphertext inline and makes **zero network requests**, decryption
+  also runs entirely in the recipient's browser.
+- **Self-cloning:** there is only one app. On load it looks for an embedded
+  `<script type="application/json" id="payload">` holding `{ version, ciphertext }`. If it finds
+  one it shows the decrypt UI, otherwise it shows the encrypt UI. Encrypting serializes the
+  page's own HTML (payload stripped first) and inserts a fresh payload block before `</body>`, so
+  every generated file is a full copy of the tool. File names and the text note live inside the
+  encrypted container, so the page source leaks no metadata about the contents.
+- **Mode toggle and blank copy:** because each generated file is the whole app, a payload-bearing
+  clone can switch to encrypt mode ("Encrypt a file instead") and back, and the encrypt UI offers a
+  "Download blank copy of this app" link that saves a payload-free `SelfDecrypt-app.html` for offline
+  self-distribution.
 - **Format:** [age](https://age-encryption.org/) passphrase encryption, via the
   [`age-encryption`](https://www.npmjs.com/package/age-encryption) library
   ([typage](https://github.com/FiloSottile/typage)). age is a simple, modern encryption format with
@@ -41,25 +56,6 @@ PGP, 7-Zip, or anything else.
   resist brute-force guessing.
 - **Cipher:** ChaCha20-Poly1305 AEAD provides authenticated encryption, so tampered ciphertext is
   rejected rather than silently decrypted.
-- **Fully client-side:** encryption happens entirely in your browser. The generated
-  `SelfDecrypt.html` embeds the ciphertext inline and makes **zero network requests**, decryption
-  also runs entirely in the recipient's browser.
-- **Self-cloning:** there is only one app. On load it looks for an embedded
-  `<script type="application/json" id="payload">` holding `{ version, ciphertext }`. If it finds
-  one it shows the decrypt UI, otherwise it shows the encrypt UI. Encrypting serializes the
-  page's own HTML (payload stripped first) and inserts a fresh payload block before `</body>`, so
-  every generated file is a full copy of the tool. File names and the text note live inside the
-  encrypted container, so the page source leaks no metadata about the contents. The `<` character
-  is JSON-escaped to `\u003c`, so
-  the payload can never break out of its script tag.
-- **Mode toggle and blank copy:** because each generated file is the whole app, a payload-bearing
-  clone can switch to encrypt mode ("Encrypt a file instead") and back, and the encrypt UI offers a
-  "Download blank copy of this app" link that saves a payload-free `SelfDecrypt-app.html` for offline
-  self-distribution.
-- **Dev parity:** the production build inlines everything into one file, so a built page can clone
-  itself directly. `npm run dev` serves un-inlined scripts, so a dev-only `/__self.html` middleware
-  runs the single-file build in-process and hands it back, letting `npm run dev` produce working
-  clones too.
 
 ## Usage
 
