@@ -25,8 +25,14 @@ export const initiateDownload = (data: BlobPart, filename: string): void => {
   downloadLink.download = filename
   document.body.appendChild(downloadLink)
   downloadLink.click()
-  document.body.removeChild(downloadLink)
-  URL.revokeObjectURL(url)
+
+  // Revoking the object URL too soon after click() can cancel the download
+  // before the browser has grabbed the blob - a known race, worst on mobile.
+  // Defer with a generous margin.
+  setTimeout(() => {
+    downloadLink.remove()
+    URL.revokeObjectURL(url)
+  }, 40_000)
 }
 
 export const getRequiredElement = <T extends HTMLElement>(id: string): T => {
