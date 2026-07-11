@@ -26,15 +26,26 @@ describe('DOM Utils', () => {
       const data = new Uint8Array([3, 6, 9])
       const filename = 'test.txt'
 
+      vi.useFakeTimers()
+
       initiateDownload(data, filename)
 
       const blobArg = urlCreateSpy.mock.calls[0][0] as Blob
       const blobBuffer = await blobArg.arrayBuffer()
       const blobData = new Uint8Array(blobBuffer)
       expect(blobData).toEqual(data)
-      expect(urlRevokeSpy).toHaveBeenCalledWith('blob:test-url')
       expect(clickSpy).toHaveBeenCalled()
+
+      // Cleanup is deferred so mobile browsers can start the download first.
+      expect(document.body.children.length).toBe(1)
+      expect(urlRevokeSpy).not.toHaveBeenCalled()
+
+      vi.runAllTimers()
+
+      expect(urlRevokeSpy).toHaveBeenCalledWith('blob:test-url')
       expect(document.body.children.length).toBe(0)
+
+      vi.useRealTimers()
     })
   })
 
