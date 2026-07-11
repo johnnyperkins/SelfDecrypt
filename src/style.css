@@ -356,3 +356,13 @@ textarea {
   opacity: 1;
   text-shadow: 0 0 8px var(--accent-dim);
 }
+
+.repo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.repo-link svg {
+  flex-shrink: 0;
+}
