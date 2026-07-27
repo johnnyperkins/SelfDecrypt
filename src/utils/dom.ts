@@ -1,3 +1,5 @@
+import { sanitizeFilename } from './filename'
+
 // Revoking an object URL or tearing down its anchor too soon after a click can
 // cancel the download before the browser has grabbed the blob - a known race,
 // worst on mobile. Every teardown here waits out this margin.
@@ -28,7 +30,7 @@ export const createDownloadLink = (
 
   const blob = new Blob([fileContent], { type: 'text/html' })
   downloadLink.href = URL.createObjectURL(blob)
-  downloadLink.download = fileName
+  downloadLink.download = sanitizeFilename(fileName)
   downloadLinkContainer.hidden = false
 }
 
@@ -38,7 +40,7 @@ export const initiateDownload = (data: BlobPart, filename: string): void => {
   const downloadLink = document.createElement('a')
 
   downloadLink.href = url
-  downloadLink.download = filename
+  downloadLink.download = sanitizeFilename(filename)
   document.body.appendChild(downloadLink)
   downloadLink.click()
 

@@ -9,6 +9,7 @@ import {
   showStatus,
 } from '../utils/dom'
 import { base64ToUint8Array } from '../utils/encoding'
+import { sanitizeFilename } from '../utils/filename'
 import type { Payload } from '../utils/payload'
 import { withButtonLoading } from './withButtonLoading'
 
@@ -108,7 +109,13 @@ export const createDecryptHandler =
 
         let entries: ContainerEntry[]
         try {
-          entries = decodeContainer(decryptResult.value)
+          // Names are sanitized once, here, where vault contents enter the
+          // app. Every consumer downstream - the list, the download, anything
+          // added later - then sees the same name the save dialog will offer.
+          entries = decodeContainer(decryptResult.value).map((entry) => ({
+            ...entry,
+            name: sanitizeFilename(entry.name),
+          }))
         } catch {
           showError(DECRYPTION_FAILED_MESSAGE)
           return

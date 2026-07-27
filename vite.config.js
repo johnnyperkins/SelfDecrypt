@@ -1,6 +1,53 @@
 import { build } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
+// A generated vault is a file people email around and open from disk, and the
+// README promises it makes zero network requests. Without a policy that is an
+// emergent property of the current code; with one it is a rule anybody can
+// verify by opening the file in a text editor.
+//
+// 'unsafe-inline' is unavoidable in a single-file build, so this does not stop
+// an injected script from running - what it stops is that script reaching the
+// network. Hashing the inlined bundle instead would be stronger, but the app
+// re-serializes its own HTML to clone itself, and a hash that survives that
+// round trip in one browser and not another fails closed: a dead file.
+//
+// The tag is applied at build time only. Dev serves external scripts and needs
+// connect-src for /__self.html and the HMR socket.
+const CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  'img-src data:', // the favicon is a data: URI
+  "form-action 'none'",
+  "base-uri 'none'",
+].join('; ')
+
+function cspPlugin() {
+  return {
+    name: 'inline-csp',
+    apply: 'build',
+    // A tag descriptor rather than a string replace on '<head>': Vite and
+    // viteSingleFile are free to change that formatting, and String.replace
+    // fails silently on a miss - which would ship an artifact with no policy.
+    transformIndexHtml: () => ({
+      tags: [
+        {
+          tag: 'meta',
+          attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP },
+          injectTo: 'head-prepend',
+        },
+      ],
+    }),
+  }
+}
+
+// Every plugin that shapes the artifact. The dev server's in-process clone
+// build runs with `configFile: false`, so it cannot inherit the list below -
+// it must reference this one. A plugin added to only one of the two would
+// silently make dev-generated clones differ from `vite build` output.
+const artifactPlugins = () => [viteSingleFile(), cspPlugin()]
+
 // Dev-only middleware exposing `/__self.html`: a production single-file build
 // of this app produced in-process. `npm run dev` serves un-inlined `<script
 // src>` tags, so the live page cannot clone itself; getSelfHtml() falls back to
@@ -29,7 +76,7 @@ function selfHtmlDevPlugin() {
         configFile: false,
         mode: 'production',
         logLevel: 'silent',
-        plugins: [viteSingleFile()],
+        plugins: artifactPlugins(),
         build: {
           write: false,
           rollupOptions: { input: 'index.html' },
@@ -87,7 +134,7 @@ function selfHtmlDevPlugin() {
 }
 
 export default {
-  plugins: [viteSingleFile(), selfHtmlDevPlugin()],
+  plugins: [...artifactPlugins(), selfHtmlDevPlugin()],
   test: {
     include: ['src/**/*.test.ts'],
   },

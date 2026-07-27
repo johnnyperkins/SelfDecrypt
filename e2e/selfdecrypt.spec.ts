@@ -81,6 +81,26 @@ async function downloadedBytes(download: Download): Promise<Buffer> {
   return readFile(path)
 }
 
+// Opens a generated file, decrypts it, and returns the download it triggers -
+// either the auto-download of a single-file vault or the one started by
+// clicking `downloadSelector` in the results list.
+async function decryptAndDownload(
+  page: Page,
+  selfHtmlPath: string,
+  password: string,
+  downloadSelector?: string,
+): Promise<Download> {
+  await page.goto(`file://${selfHtmlPath}`)
+  await page.fill('#decryptPassword', password)
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.click('#decryptButton')
+  if (downloadSelector) {
+    await page.click(downloadSelector)
+  }
+  return downloadPromise
+}
+
 // A generated artifact must not leak plaintext secrets and must carry exactly
 // one payload block (clones must not accumulate stale payloads).
 function expectCleanArtifact(html: string, secrets: string[]): void {
@@ -180,11 +200,7 @@ test('single file with no note auto-downloads on decrypt', async ({ page }) => {
     password: PASSWORD,
   })
 
-  await page.goto(`file://${selfHtmlPath}`)
-  await page.fill('#decryptPassword', PASSWORD)
-  const downloadPromise = page.waitForEvent('download')
-  await page.click('#decryptButton')
-  const download = await downloadPromise
+  const download = await decryptAndDownload(page, selfHtmlPath, PASSWORD)
 
   expect(download.suggestedFilename()).toBe(binaryFile.name)
   expect(await downloadedBytes(download)).toEqual(binaryFile.buffer)
@@ -249,6 +265,60 @@ test('generated file does not leak original filenames in its source', async ({
 
   const html = await readFile(selfHtmlPath, 'utf8')
   expectCleanArtifact(html, [textFile.name, binaryFile.name, NOTE_TEXT])
+})
+
+test('generated file carries a CSP that blocks every egress channel', async ({
+  page,
+}) => {
+  const selfHtmlPath = await encryptToSelfHtml(page, {
+    files: [textFile],
+    password: PASSWORD,
+  })
+
+  // A policy that also breaks the app is worse than none, so this asserts the
+  // whole decrypt path runs under it and trips no violations.
+  const violations: string[] = []
+  page.on('console', (message) => {
+    if (/Content Security Policy/i.test(message.text())) {
+      violations.push(message.text())
+    }
+  })
+
+  const download = await decryptAndDownload(page, selfHtmlPath, PASSWORD)
+
+  // Read back through the parser rather than off the raw source: what matters
+  // is the policy the browser ends up enforcing, not how it was serialized.
+  // Asserted whole so nothing quietly loosens - an added connect-src fails here.
+  const policy = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content')
+  expect(policy).toBe(
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'",
+  )
+
+  expect(await downloadedBytes(download)).toEqual(textFile.buffer)
+  expect(violations).toEqual([])
+})
+
+test('a hostile entry name cannot disguise what the download is', async ({
+  page,
+}) => {
+  // The vault author picks these names and the recipient never sees them
+  // before saving. A bidi override renders "3pm‮gnp.exe" as "3pmexe.png".
+  const disguised: TestFile = {
+    name: '3pm‮gnp.exe',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('payload'),
+  }
+  const selfHtmlPath = await encryptToSelfHtml(page, {
+    files: [disguised],
+    password: PASSWORD,
+  })
+
+  const download = await decryptAndDownload(page, selfHtmlPath, PASSWORD)
+
+  expect(download.suggestedFilename()).toBe('3pmgnp.exe')
+  expect(await downloadedBytes(download)).toEqual(disguised.buffer)
 })
 
 test('cloning chains: a generated file produces a working second-generation clone', async ({
