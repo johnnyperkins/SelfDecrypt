@@ -4,10 +4,10 @@ import { insertPayloadIntoSnapshot } from '../snapshot'
 import type { ContainerEntry } from '../utils/container'
 import { encodeContainer } from '../utils/container'
 import {
-  clearError,
-  clearStatus,
+  clearOutput,
   createDownloadLink,
   createFileListItem,
+  releaseDownloadLink,
   showError,
   showStatus,
 } from '../utils/dom'
@@ -78,8 +78,10 @@ export const createEncryptHandler = ({
   }
 
   const handleEncrypt = async (): Promise<void> => {
-    clearError()
-    clearStatus()
+    // A link left over from an earlier encrypt points at the previous vault -
+    // leaving it up next to a fresh error is how the wrong file gets sent.
+    clearOutput(downloadLinkContainer)
+    releaseDownloadLink(downloadLink)
 
     const text = textInput.value
     const password = passwordInput.value

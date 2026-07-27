@@ -171,7 +171,7 @@ describe('createEncryptHandler', () => {
     ])
     expect(new TextDecoder().decode(entries[1].data)).toBe('data')
 
-    expect(elements.downloadLinkContainer.style.display).toBe('block')
+    expect(elements.downloadLinkContainer.hidden).toBe(false)
     expect(elements.downloadLink.download).toBe('SelfDecrypt.html')
     expect(elements.passwordInput.value).toBe('')
 
@@ -204,7 +204,7 @@ describe('createEncryptHandler', () => {
     expect(error.hidden).toBe(false)
     expect(error.textContent).toMatch(/failed/i)
     expect(elements.encryptButton.disabled).toBe(false)
-    expect(elements.downloadLinkContainer.style.display).toBe('none')
+    expect(elements.downloadLinkContainer.hidden).toBe(true)
   })
 
   it('surfaces a getSelfHtml failure as an inline error', async () => {
@@ -224,6 +224,28 @@ describe('createEncryptHandler', () => {
     expect(error.hidden).toBe(false)
     expect(error.textContent).toMatch(/self-decrypting file/i)
     expect(elements.encryptButton.disabled).toBe(false)
+  })
+
+  it('hides a download link from an earlier vault when a later attempt fails', async () => {
+    const { elements, handleEncrypt, handleFilesSelected } = buildHandler()
+    pickFiles(elements, handleFilesSelected, [new File(['data'], 'a.txt')])
+    elements.passwordInput.value = 'pw'
+    encryptBytesMock.mockResolvedValue({
+      success: true,
+      value: new Uint8Array([1]),
+    })
+
+    await handleEncrypt()
+    expect(elements.downloadLinkContainer.hidden).toBe(false)
+    expect(elements.downloadLink.href).toBe('blob:test')
+
+    // handleEncrypt clears the password on success, so the next click trips the
+    // no-password guard. The stale link points at the *previous* vault.
+    await handleEncrypt()
+
+    expect(elements.downloadLinkContainer.hidden).toBe(true)
+    expect(elements.downloadLink.href).toBe('')
+    expect(getRequiredElement('errorMessage').hidden).toBe(false)
   })
 
   it('disables the button during the operation and re-enables it after', async () => {

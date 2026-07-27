@@ -2,8 +2,7 @@ import { decryptFile } from '../services/encryptionService'
 import type { ContainerEntry } from '../utils/container'
 import { decodeContainer } from '../utils/container'
 import {
-  clearError,
-  clearStatus,
+  clearOutput,
   createFileListItem,
   initiateDownload,
   showError,
@@ -74,8 +73,8 @@ export const createDecryptHandler =
     payload,
   }: DecryptHandlerOptions) =>
   async () => {
-    clearError()
-    clearStatus()
+    clearOutput(decryptResults)
+    decryptResults.replaceChildren()
 
     const decryptPassword = decryptPasswordInput.value
     if (!decryptPassword) {
@@ -118,7 +117,6 @@ export const createDecryptHandler =
         const textEntries = entries.filter((entry) => entry.type === 'text')
         const fileEntries = entries.filter((entry) => entry.type === 'file')
 
-        decryptResults.innerHTML = ''
         for (const entry of textEntries) {
           decryptResults.appendChild(renderTextEntry(entry))
         }

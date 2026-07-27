@@ -14,10 +14,16 @@ import {
 import { approximateBase64Bytes } from './utils/encoding'
 import type { Payload, PayloadReadResult } from './utils/payload'
 
-const submitOnEnter = (input: HTMLInputElement, handler: () => void): void => {
+// Enter routes through the button rather than calling the handler directly, so
+// it inherits every guard a click already gets - including the in-flight check
+// in withButtonLoading.
+const submitOnEnter = (
+  input: HTMLInputElement,
+  button: HTMLButtonElement,
+): void => {
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
-      handler()
+      button.click()
     }
   })
 }
@@ -51,7 +57,7 @@ export const boot = (
     })
 
     decryptButton.addEventListener('click', handleDecrypt)
-    submitOnEnter(decryptPasswordInput, handleDecrypt)
+    submitOnEnter(decryptPasswordInput, decryptButton)
 
     getRequiredElement<HTMLAnchorElement>('switchToEncrypt').addEventListener(
       'click',
@@ -89,7 +95,7 @@ export const boot = (
     })
 
     encryptButton.addEventListener('click', handleEncrypt)
-    submitOnEnter(passwordInput, handleEncrypt)
+    submitOnEnter(passwordInput, encryptButton)
 
     fileInput.addEventListener('change', handleFilesSelected)
 

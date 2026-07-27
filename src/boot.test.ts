@@ -2,8 +2,16 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { boot } from './boot'
+import { decryptFile } from './services/encryptionService'
 import { yieldToPaint } from './ui/withButtonLoading'
 import type { Payload } from './utils/payload'
+
+vi.mock('./services/encryptionService', () => ({
+  decryptFile: vi.fn(),
+  encryptBytes: vi.fn(),
+}))
+
+const decryptFileMock = vi.mocked(decryptFile)
 
 const SNAPSHOT =
   '<!DOCTYPE html>\n<html><head></head><body><script>1</script></body></html>'
@@ -17,6 +25,9 @@ describe('boot', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     vi.restoreAllMocks()
+    // restoreAllMocks only unwinds spies; a mockImplementation left on a
+    // vi.mock factory fn would leak into later tests.
+    decryptFileMock.mockReset()
     vi.unstubAllEnvs()
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
@@ -62,6 +73,32 @@ describe('boot', () => {
     back!.click()
     expect(queryId('decryptButton')).not.toBeNull()
     expect(queryId('decryptVaultInfo')?.textContent).toMatch(/encrypted vault/i)
+  })
+
+  it('ignores Enter on the password field while a run is already in flight', async () => {
+    // Each scrypt run costs ~256 MB, so a held Enter key must not stack them.
+    decryptFileMock.mockImplementation(
+      () => new Promise(() => {}), // never settles: the first run stays in flight
+    )
+    boot({ kind: 'present', payload }, SNAPSHOT)
+
+    const button = queryId<HTMLButtonElement>('decryptButton')!
+    const input = queryId<HTMLInputElement>('decryptPassword')!
+    input.value = 'pw'
+
+    const pressEnter = () =>
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+
+    pressEnter()
+    await yieldToPaint()
+    expect(button.disabled).toBe(true)
+    expect(decryptFileMock).toHaveBeenCalledTimes(1)
+
+    pressEnter()
+    pressEnter()
+    await yieldToPaint()
+
+    expect(decryptFileMock).toHaveBeenCalledTimes(1)
   })
 
   it('downloads an empty copy (payload-free) from a clone, and hides the link otherwise', async () => {

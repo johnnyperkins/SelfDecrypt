@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearError,
   createDownloadLink,
   getRequiredElement,
   initiateDownload,
+  releaseDownloadLink,
   setButtonLoading,
   showError,
 } from './dom'
@@ -14,6 +15,12 @@ describe('DOM Utils', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     vi.restoreAllMocks()
+  })
+
+  // A failing assertion between useFakeTimers() and an inline useRealTimers()
+  // would leave every later test running on fake timers.
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   describe('initiateDownload', () => {
@@ -44,8 +51,6 @@ describe('DOM Utils', () => {
 
       expect(urlRevokeSpy).toHaveBeenCalledWith('blob:test-url')
       expect(document.body.children.length).toBe(0)
-
-      vi.useRealTimers()
     })
   })
 
@@ -55,7 +60,7 @@ describe('DOM Utils', () => {
       const fileName = 'to_download.html'
       const downloadLink = document.createElement('a') as HTMLAnchorElement
       const downloadLinkContainer = document.createElement('div')
-      downloadLinkContainer.style.display = 'none'
+      downloadLinkContainer.hidden = true
       const createObjectURLMock = vi
         .spyOn(URL, 'createObjectURL')
         .mockImplementation(() => 'mocked-url')
@@ -69,9 +74,61 @@ describe('DOM Utils', () => {
 
       expect(downloadLink.href.includes('mocked-url')).toBe(true)
       expect(downloadLink.download).toBe(fileName)
-      expect(downloadLinkContainer.style.display).toBe('block')
+      expect(downloadLinkContainer.hidden).toBe(false)
 
       createObjectURLMock.mockRestore()
+    })
+
+    it('revokes the superseded blob URL when a second artifact replaces it', () => {
+      const downloadLink = document.createElement('a')
+      const downloadLinkContainer = document.createElement('div')
+      vi.spyOn(URL, 'createObjectURL')
+        .mockReturnValueOnce('blob:first')
+        .mockReturnValueOnce('blob:second')
+      const revokeSpy = vi.spyOn(URL, 'revokeObjectURL')
+
+      vi.useFakeTimers()
+
+      createDownloadLink('one', 'a.html', downloadLink, downloadLinkContainer)
+      createDownloadLink('two', 'b.html', downloadLink, downloadLinkContainer)
+
+      // Deferred so a download already started from the old URL still lands.
+      expect(revokeSpy).not.toHaveBeenCalled()
+      vi.runAllTimers()
+
+      expect(revokeSpy).toHaveBeenCalledExactlyOnceWith('blob:first')
+      expect(downloadLink.href).toBe('blob:second')
+    })
+  })
+
+  describe('releaseDownloadLink', () => {
+    it('detaches the artifact and revokes its URL after the delay', () => {
+      const downloadLink = document.createElement('a')
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:artifact')
+      const revokeSpy = vi.spyOn(URL, 'revokeObjectURL')
+      createDownloadLink(
+        'x',
+        'x.html',
+        downloadLink,
+        document.createElement('div'),
+      )
+
+      vi.useFakeTimers()
+      releaseDownloadLink(downloadLink)
+
+      expect(downloadLink.href).toBe('')
+      vi.runAllTimers()
+      expect(revokeSpy).toHaveBeenCalledExactlyOnceWith('blob:artifact')
+    })
+
+    it('ignores a link that holds no artifact', () => {
+      const revokeSpy = vi.spyOn(URL, 'revokeObjectURL')
+
+      vi.useFakeTimers()
+      releaseDownloadLink(document.createElement('a'))
+      vi.runAllTimers()
+
+      expect(revokeSpy).not.toHaveBeenCalled()
     })
   })
 

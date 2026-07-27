@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { decryptFile } from '../services/encryptionService'
+import { EncryptionError, decryptFile } from '../services/encryptionService'
 import { type ContainerEntry, encodeContainer } from '../utils/container'
 import { getDecryptPageElements, getRequiredElement } from '../utils/dom'
 import { uint8ArrayToBase64 } from '../utils/encoding'
@@ -9,7 +9,10 @@ import type { Payload } from '../utils/payload'
 import { createDecryptHandler } from './decryptUiHandler'
 import { yieldToPaint } from './withButtonLoading'
 
-vi.mock('../services/encryptionService', () => ({
+// Only decryptFile is stubbed; EncryptionError stays real so failure results
+// built here match what the handler receives in production.
+vi.mock('../services/encryptionService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/encryptionService')>()),
   decryptFile: vi.fn(),
 }))
 
@@ -198,7 +201,7 @@ describe('createDecryptHandler', () => {
   it('shows an error and re-enables the button on decryption failure', async () => {
     decryptFileMock.mockResolvedValue({
       success: false,
-      error: 'DecryptionFailed' as never,
+      error: EncryptionError.DecryptionFailed,
     })
     const { decryptPasswordInput, decryptButton, handler } = buildHandler()
     decryptPasswordInput.value = 'wrong'
@@ -225,6 +228,28 @@ describe('createDecryptHandler', () => {
     expect(error.textContent).toMatch(/incorrect password or corrupted file/i)
     expect(decryptButton.disabled).toBe(false)
     expect(decryptFileMock).not.toHaveBeenCalled()
+  })
+
+  it('clears results from an earlier decrypt when a later attempt fails', async () => {
+    const { decryptPasswordInput, decryptResults, handler } = buildHandler()
+    resolveContainer([{ type: 'text', name: '', data: textBytes('secret') }])
+    decryptPasswordInput.value = 'pw'
+
+    await handler()
+    expect(decryptResults.hidden).toBe(false)
+    expect(decryptResults.textContent).toContain('secret')
+
+    decryptFileMock.mockResolvedValue({
+      success: false,
+      error: EncryptionError.DecryptionFailed,
+    })
+    decryptPasswordInput.value = 'wrong'
+    await handler()
+
+    // Plaintext left under a fresh error reads as if the attempt succeeded.
+    expect(decryptResults.hidden).toBe(true)
+    expect(decryptResults.textContent).toBe('')
+    expect(getRequiredElement('errorMessage').hidden).toBe(false)
   })
 
   it('disables the button during the operation and re-enables it after', async () => {

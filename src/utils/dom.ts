@@ -1,19 +1,35 @@
+// Revoking an object URL or tearing down its anchor too soon after a click can
+// cancel the download before the browser has grabbed the blob - a known race,
+// worst on mobile. Every teardown here waits out this margin.
+const CLEANUP_DELAY_MS = 40_000
+
+const deferCleanup = (cleanup: () => void): void => {
+  setTimeout(cleanup, CLEANUP_DELAY_MS)
+}
+
+// Drops the artifact behind a download link. Each artifact is a full copy of
+// the app plus its ciphertext, so a superseded one is expensive to hold.
+export const releaseDownloadLink = (downloadLink: HTMLAnchorElement): void => {
+  const url = downloadLink.href
+  if (!url.startsWith('blob:')) {
+    return
+  }
+  downloadLink.removeAttribute('href')
+  deferCleanup(() => URL.revokeObjectURL(url))
+}
+
 export const createDownloadLink = (
   fileContent: string,
   fileName: string,
   downloadLink: HTMLAnchorElement,
   downloadLinkContainer: HTMLDivElement,
 ): void => {
-  const blob = new Blob([fileContent], { type: 'text/html' })
-  const url = URL.createObjectURL(blob)
+  releaseDownloadLink(downloadLink)
 
-  // The object URL is intentionally left alive so it remains valid for the
-  // user's click; it is released when the page unloads.
-  downloadLink.href = url
+  const blob = new Blob([fileContent], { type: 'text/html' })
+  downloadLink.href = URL.createObjectURL(blob)
   downloadLink.download = fileName
-  // hello world
-  //
-  downloadLinkContainer.style.display = 'block'
+  downloadLinkContainer.hidden = false
 }
 
 export const initiateDownload = (data: BlobPart, filename: string): void => {
@@ -26,13 +42,10 @@ export const initiateDownload = (data: BlobPart, filename: string): void => {
   document.body.appendChild(downloadLink)
   downloadLink.click()
 
-  // Revoking the object URL too soon after click() can cancel the download
-  // before the browser has grabbed the blob - a known race, worst on mobile.
-  // Defer with a generous margin.
-  setTimeout(() => {
+  deferCleanup(() => {
     downloadLink.remove()
     URL.revokeObjectURL(url)
-  }, 40_000)
+  })
 }
 
 export const getRequiredElement = <T extends HTMLElement>(id: string): T => {
@@ -83,6 +96,15 @@ export const showStatus = (message: string): void =>
   showMessage('statusMessage', message)
 
 export const clearStatus = (): void => clearMessage('statusMessage')
+
+// Wipes what the previous attempt left on screen. Every handler opens with
+// this: output left standing beside a fresh error reads as if the failed
+// attempt succeeded. Clearing the three surfaces separately is how they drift.
+export const clearOutput = (outputRegion: HTMLElement): void => {
+  clearError()
+  clearStatus()
+  outputRegion.hidden = true
+}
 
 export const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) {
