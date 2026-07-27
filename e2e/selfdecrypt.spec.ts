@@ -321,6 +321,48 @@ test('a hostile entry name cannot disguise what the download is', async ({
   expect(await downloadedBytes(download)).toEqual(disguised.buffer)
 })
 
+test('every control has an accessible name', async ({ page }) => {
+  await page.goto('/')
+
+  // getByLabel resolves the accessible name, so these fail if a control is
+  // left with only a placeholder - which is not a name, and disappears the
+  // moment anything is typed.
+  await expect(page.getByLabel('Files to encrypt')).toBeAttached()
+  await expect(page.getByLabel('Text note')).toBeAttached()
+  await expect(page.getByLabel('Password')).toBeAttached()
+  await expect(
+    page.getByRole('button', { name: 'Encrypt', exact: true }),
+  ).toBeAttached()
+})
+
+test('errors reach a live region that was being watched beforehand', async ({
+  page,
+}) => {
+  await page.goto('/')
+
+  // The region has to be in the accessibility tree BEFORE the text arrives.
+  // A node that appears already populated announces nothing, which is exactly
+  // what the visible in-template message does - hence the separate mirror.
+  const alert = page.getByRole('alert')
+  await expect(alert).toBeAttached()
+  await expect(alert).toHaveText('')
+  expect(await alert.evaluate((el) => getComputedStyle(el).display)).not.toBe(
+    'none',
+  )
+
+  await page.click('#encryptButton')
+  await expect(alert).toHaveText(/at least one file or a text note/)
+
+  // Cleared again on the next attempt, so a stale error is never re-announced.
+  await page.getByLabel('Text note').fill('a note')
+  await page.getByLabel('Password').fill(PASSWORD)
+  await page.click('#encryptButton')
+  await expect(alert).toHaveText('')
+  await expect(page.getByRole('status')).toHaveText(/Encrypted/, {
+    timeout: 60_000,
+  })
+})
+
 test('cloning chains: a generated file produces a working second-generation clone', async ({
   page,
 }) => {

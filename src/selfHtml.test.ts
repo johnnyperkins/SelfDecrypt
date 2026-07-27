@@ -40,14 +40,16 @@ describe('getSelfHtml', () => {
 
 describe('getSelfHtmlOrShowError', () => {
   it('returns the html on success', async () => {
-    document.body.innerHTML = '<p id="errorMessage" hidden></p>'
+    document.body.innerHTML =
+      '<p id="errorMessage" hidden></p><p id="liveAlert"></p>'
     await expect(
       getSelfHtmlOrShowError(Promise.resolve(SNAPSHOT), 'nope'),
     ).resolves.toBe(SNAPSHOT)
   })
 
   it('shows the message and returns null on failure', async () => {
-    document.body.innerHTML = '<p id="errorMessage" hidden></p>'
+    document.body.innerHTML =
+      '<p id="errorMessage" hidden></p><p id="liveAlert"></p>'
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await expect(
       getSelfHtmlOrShowError(Promise.reject(new Error('boom')), 'no build'),

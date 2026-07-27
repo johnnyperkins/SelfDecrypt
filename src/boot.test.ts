@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { boot } from './boot'
 import { decryptFile } from './services/encryptionService'
+import { mountShell } from './testing/mountTemplate'
 import { yieldToPaint } from './ui/withButtonLoading'
 import type { Payload } from './utils/payload'
 
@@ -23,7 +24,7 @@ const queryId = <T extends HTMLElement>(id: string): T | null =>
 
 describe('boot', () => {
   beforeEach(() => {
-    document.body.innerHTML = ''
+    mountShell()
     vi.restoreAllMocks()
     // restoreAllMocks only unwinds spies; a mockImplementation left on a
     // vi.mock factory fn would leak into later tests.

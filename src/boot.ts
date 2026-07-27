@@ -29,15 +29,16 @@ const submitOnEnter = (
   })
 }
 
-// Renders exactly one template into the body. Because only one template lives
-// in the DOM at a time, duplicate-ID concerns and stale messages are moot -
-// swapping innerHTML clears everything the previous mode wrote.
+// Renders exactly one template into #app. Because only one template lives in
+// the DOM at a time, duplicate-ID concerns and stale messages are moot -
+// swapping innerHTML clears everything the previous mode wrote. The live
+// regions deliberately sit outside #app so the swap does not destroy them.
 export const boot = (
   payloadResult: PayloadReadResult,
   snapshot: string,
 ): void => {
   const showDecryptUi = (payload: Payload): void => {
-    document.body.innerHTML = decryptTemplate
+    getRequiredElement('app').innerHTML = decryptTemplate
 
     const {
       decryptPasswordInput,
@@ -72,7 +73,7 @@ export const boot = (
   }
 
   const showEncryptUi = (): void => {
-    document.body.innerHTML = encryptTemplate
+    getRequiredElement('app').innerHTML = encryptTemplate
 
     const {
       fileInput,

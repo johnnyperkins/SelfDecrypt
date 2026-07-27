@@ -7,6 +7,16 @@
     <title>Self Decrypt</title>
   </head>
   <body>
+    <div id="app"></div>
+    <!--
+      Live regions have to exist from page load and survive every mode swap:
+      a screen reader only announces a *change* inside a region it was already
+      watching, and one that appears already populated announces nothing. The
+      visible messages inside the templates are re-created on every swap, so
+      they cannot do this job - they are aria-hidden and mirrored here instead.
+    -->
+    <p id="liveAlert" class="visually-hidden" role="alert"></p>
+    <p id="liveStatus" class="visually-hidden" role="status"></p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -3,16 +3,19 @@
   <p class="subtitle">Encrypt files or text into a shareable HTML file. Nothing leaves your browser.</p>
 
   <div class="form">
+    <label class="visually-hidden" for="fileInput">Files to encrypt</label>
     <input type="file" id="fileInput" multiple>
     <ul id="selectedFilesList" class="file-list" hidden></ul>
+    <label class="visually-hidden" for="textInput">Text note</label>
     <textarea id="textInput" placeholder="Optional text note" rows="4"></textarea>
-    <input type="password" id="passwordInput" placeholder="Password">
-    <p id="passwordStrength" class="password-strength" hidden></p>
+    <label class="visually-hidden" for="passwordInput">Password</label>
+    <input type="password" id="passwordInput" placeholder="Password" aria-describedby="passwordStrength">
+    <p id="passwordStrength" class="password-strength" aria-live="polite" hidden></p>
     <button id="encryptButton">Encrypt</button>
   </div>
 
-  <p id="errorMessage" class="error" hidden></p>
-  <p id="statusMessage" class="status" hidden></p>
+  <p id="errorMessage" class="error" aria-hidden="true" hidden></p>
+  <p id="statusMessage" class="status" aria-hidden="true" hidden></p>
 
   <div id="downloadLinkContainer" hidden>
     <a id="downloadLink" class="download-button" download="SelfDecrypt.html">Download SelfDecrypt.html</a>

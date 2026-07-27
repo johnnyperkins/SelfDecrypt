@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { encryptBytes } from '../services/encryptionService'
 import { capturePageState } from '../snapshot'
 import encryptTemplate from '../templates/encryptTemplate.html?raw'
+import { mountTemplate } from '../testing/mountTemplate'
 import { decodeContainer } from '../utils/container'
 import { getEncryptPageElements, getRequiredElement } from '../utils/dom'
 import { createEncryptHandler } from './encryptUiHandler'
@@ -48,7 +49,7 @@ const readClonePayload = (clone: string) =>
 
 describe('createEncryptHandler', () => {
   beforeEach(() => {
-    document.body.innerHTML = encryptTemplate
+    mountTemplate(encryptTemplate)
     vi.clearAllMocks()
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
   })

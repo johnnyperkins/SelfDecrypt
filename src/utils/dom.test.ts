@@ -164,7 +164,8 @@ describe('DOM Utils', () => {
 
   describe('showError / clearError', () => {
     beforeEach(() => {
-      document.body.innerHTML = '<p id="errorMessage" hidden></p>'
+      document.body.innerHTML =
+        '<p id="errorMessage" hidden></p><p id="liveAlert"></p>'
     })
 
     it('shows a message and reveals the element', () => {
@@ -173,6 +174,18 @@ describe('DOM Utils', () => {
         getRequiredElement<HTMLParagraphElement>('errorMessage')
       expect(errorMessage.textContent).toBe('Something went wrong')
       expect(errorMessage.hidden).toBe(false)
+    })
+
+    it('mirrors the message into the persistent live region', () => {
+      // The visible paragraph is inside a template that gets replaced on every
+      // mode swap, so it can never be the thing a screen reader watches.
+      showError('Something went wrong')
+      expect(getRequiredElement('liveAlert').textContent).toBe(
+        'Something went wrong',
+      )
+
+      clearError()
+      expect(getRequiredElement('liveAlert').textContent).toBe('')
     })
 
     it('clears the message and hides the element', () => {

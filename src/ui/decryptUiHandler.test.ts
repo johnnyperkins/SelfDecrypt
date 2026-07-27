@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EncryptionError, decryptFile } from '../services/encryptionService'
+import { mountTemplate } from '../testing/mountTemplate'
 import { type ContainerEntry, encodeContainer } from '../utils/container'
 import { getDecryptPageElements, getRequiredElement } from '../utils/dom'
 import { uint8ArrayToBase64 } from '../utils/encoding'
@@ -62,7 +63,7 @@ const stubClipboard = (writeText: () => Promise<void>): void => {
 
 describe('createDecryptHandler', () => {
   beforeEach(() => {
-    document.body.innerHTML = decryptDom
+    mountTemplate(decryptDom)
     vi.clearAllMocks()
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})

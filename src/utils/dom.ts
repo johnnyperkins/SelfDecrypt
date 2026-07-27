@@ -91,17 +91,35 @@ export const hideMessage = (element: HTMLElement): void => {
   element.hidden = true
 }
 
-export const showError = (message: string): void =>
+// The visible message lives inside the swapped template, which makes it
+// useless as a live region: it is re-created on every mode swap and appears
+// already populated, and `hidden` is display:none, which drops it from the
+// accessibility tree entirely. The announcement therefore goes to a separate
+// element in index.html that is present from load and never replaced. See the
+// comment there.
+const announce = (regionId: string, message: string): void => {
+  getRequiredElement(regionId).textContent = message
+}
+
+export const showError = (message: string): void => {
   setMessage(getRequiredElement('errorMessage'), message)
+  announce('liveAlert', message)
+}
 
-export const clearError = (): void =>
+export const clearError = (): void => {
   hideMessage(getRequiredElement('errorMessage'))
+  announce('liveAlert', '')
+}
 
-export const showStatus = (message: string): void =>
+export const showStatus = (message: string): void => {
   setMessage(getRequiredElement('statusMessage'), message)
+  announce('liveStatus', message)
+}
 
-export const clearStatus = (): void =>
+export const clearStatus = (): void => {
   hideMessage(getRequiredElement('statusMessage'))
+  announce('liveStatus', '')
+}
 
 // Wipes what the previous attempt left on screen. Every handler opens with
 // this: output left standing beside a fresh error reads as if the failed
