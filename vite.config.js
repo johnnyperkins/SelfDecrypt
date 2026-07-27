@@ -41,11 +41,23 @@ function cspPlugin() {
   }
 }
 
-// Every plugin that shapes the artifact. The dev server's in-process clone
-// build runs with `configFile: false`, so it cannot inherit the list below -
-// it must reference this one. A plugin added to only one of the two would
-// silently make dev-generated clones differ from `vite build` output.
+// Everything that shapes the artifact. The dev server's in-process clone build
+// runs with `configFile: false`, so it inherits nothing from the export below
+// and must reference these instead. Anything added to only one of the two
+// would silently make dev-generated clones differ from `vite build` output -
+// and the e2e suite exercises the dev ones, so the difference would ship
+// untested.
 const artifactPlugins = () => [viteSingleFile(), cspPlugin()]
+
+/** @type {import('vite').BuildOptions} */
+const artifactBuild = {
+  // The polyfill scans for <link rel="modulepreload"> and fetches them. A
+  // single-file build has none, so it never fires - but it is the only
+  // `fetch(` in an artifact advertised as making zero network requests, and
+  // anyone auditing the file finds it before they find out it is inert.
+  modulePreload: { polyfill: false },
+  rollupOptions: { input: 'index.html' },
+}
 
 // Dev-only middleware exposing `/__self.html`: a production single-file build
 // of this app produced in-process. `npm run dev` serves un-inlined `<script
@@ -60,8 +72,7 @@ function selfHtmlDevPlugin() {
   /** @param {string} root */
   const buildSelfHtml = async (root) => {
     // configFile: false keeps this build from re-loading vite.config.js (which
-    // would re-add selfHtmlDevPlugin and recurse). write: false leaves dist/
-    // untouched and returns the HTML in memory.
+    // would re-add selfHtmlDevPlugin and recurse).
     //
     // The dev server sets process.env.NODE_ENV=development, which this
     // in-process build inherits over any `mode` option, leaving
@@ -79,8 +90,8 @@ function selfHtmlDevPlugin() {
         logLevel: 'silent',
         plugins: artifactPlugins(),
         build: {
-          write: false,
-          rollupOptions: { input: 'index.html' },
+          ...artifactBuild,
+          write: false, // leaves dist/ untouched; the HTML comes back in memory
         },
       })
     } finally {
@@ -146,14 +157,7 @@ export default {
     include: ['src/**/*.test.ts'],
   },
   build: {
+    ...artifactBuild,
     outDir: 'dist',
-    // The polyfill scans for <link rel="modulepreload"> and fetches them. A
-    // single-file build has none, so it never fires - but it is the only
-    // `fetch(` in an artifact advertised as making zero network requests, and
-    // anyone auditing the file finds it before they find out it is inert.
-    modulePreload: { polyfill: false },
-    rollupOptions: {
-      input: 'index.html',
-    },
   },
 }

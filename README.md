@@ -33,17 +33,19 @@ can still get to them from any borrowed browser with nothing but your password.
 
 - **Fully client-side:** encryption happens entirely in your browser. The generated
   `SelfDecrypt.html` embeds the ciphertext inline and makes **zero network requests**, decryption
-  also runs entirely in the recipient's browser.
+  also runs entirely in the recipient's browser. Every generated file also carries a
+  `Content-Security-Policy` whose `default-src` is `'none'`, so the browser enforces this rather
+  than taking the code's word for it.
 - **Self-cloning:** there is only one app. On load it looks for an embedded
   `<script type="application/json" id="payload">` holding `{ version, ciphertext }`. If it finds
   one it shows the decrypt UI, otherwise it shows the encrypt UI. Encrypting serializes the
   page's own HTML (payload stripped first) and inserts a fresh payload block before `</body>`, so
   every generated file is a full copy of the tool. File names and the text note live inside the
   encrypted container, so the page source leaks no metadata about the contents.
-- **Mode toggle and blank copy:** because each generated file is the whole app, a payload-bearing
+- **Mode toggle and empty copy:** because each generated file is the whole app, a payload-bearing
   clone can switch to encrypt mode ("Encrypt a file instead") and back, and the encrypt UI offers a
-  "Download blank copy of this app" link that saves a payload-free `SelfDecrypt-app.html` for offline
-  self-distribution.
+  "Save an empty copy of this tool" link that saves a payload-free `SelfDecrypt-empty.html` for
+  offline self-distribution.
 - **Format:** [age](https://age-encryption.org/) passphrase encryption, via the
   [`age-encryption`](https://www.npmjs.com/package/age-encryption) library
   ([typage](https://github.com/FiloSottile/typage)). age is a simple, modern encryption format with
@@ -53,7 +55,7 @@ can still get to them from any borrowed browser with nothing but your password.
   [noble](https://paulmillr.com/noble/) cryptography libraries and uses the browser's native Web
   Crypto API where available, so nothing is hand-rolled.
 - **Key derivation:** scrypt derives the encryption key from your password, deliberately slow to
-  resist brute-force guessing.
+  resist brute-force guessing. The encrypt form rates your password as you type.
 - **Cipher:** ChaCha20-Poly1305 AEAD provides authenticated encryption, so tampered ciphertext is
   rejected rather than silently decrypted.
 
@@ -76,8 +78,14 @@ decrypted output is a small length-prefixed container holding the files and note
 Yes, that's the point. Without the password, an attacker faces scrypt key derivation and
 authenticated ChaCha20-Poly1305. Just share the password through a different channel than the file.
 
+Do pick a real password, though. Anyone who receives the file can guess against it offline for as
+long as they like, so the password is the whole of your security once it leaves you - scrypt only
+makes each guess expensive. A few unrelated words beat a short clever one.
+
 **Does it work offline?**
-Completely. Zero network requests in either direction.
+Completely, in either direction. You do not have to take that on faith: open the file in a text
+editor and read the `Content-Security-Policy` in its `<head>`. `default-src 'none'` means the
+browser refuses every request the page could make, whatever the script does.
 
 **Is there a file size limit?**
 JavaScript engines cap strings around 512 MB and the ciphertext is base64-encoded into one HTML
@@ -92,8 +100,18 @@ with the independent `age` CLI forever.
 
 ```bash
 npm install
-npm run dev       # start the authoring app with HMR
-npm test          # vitest suite
-npm run test:e2e  # playwright e2e suite
-npm run build     # produce the single-file dist/index.html
+npm run dev        # start the authoring app with HMR
+npm test           # vitest suite (watch)
+npm run test:run   # vitest suite, single pass
+npm run test:e2e   # playwright e2e suite, chromium/firefox/webkit
+npm run typecheck  # tsc across src, e2e, and the build config
+npm run lint:ci    # biome lint + format check, as CI runs it
+npm run build      # produce the single-file dist/index.html
 ```
+
+The e2e suite needs browsers: `npx playwright install --with-deps chromium firefox webkit`.
+
+Under `npm run dev` the page is served with external `<script src>` tags, so it cannot inline
+itself; a dev-only `/__self.html` middleware runs a real production build in-process and the
+encrypt flow clones that instead. It uses the same plugins and build options as `npm run build`,
+so what you get in dev is byte-for-byte what ships.

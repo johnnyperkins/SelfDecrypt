@@ -263,7 +263,12 @@ test('generated file does not leak original filenames in its source', async ({
     password: PASSWORD,
   })
 
+  // Belt as well as braces: the CSP blocks egress, and there is nothing in the
+  // artifact that tries. This also pins dev-generated clones to the same shape
+  // as `vite build` output - the e2e suite only ever sees the dev ones, so a
+  // config option applied to one and not the other would ship untested.
   const html = await readFile(selfHtmlPath, 'utf8')
+  expect(html).not.toContain('fetch(')
   expectCleanArtifact(html, [textFile.name, binaryFile.name, NOTE_TEXT])
 })
 
