@@ -17,5 +17,12 @@ export default defineConfig({
     url: 'http://localhost:5187',
     reuseExistingServer: !process.env.CI,
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  // All three engines, because the riskiest surfaces here are exactly the ones
+  // that differ between them: file:// origin rules, navigator.clipboard, and
+  // blob download timing - the last of which has already caused one bug.
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    { name: 'firefox', use: { browserName: 'firefox' } },
+    { name: 'webkit', use: { browserName: 'webkit' } },
+  ],
 })

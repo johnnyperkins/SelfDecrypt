@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "typecheck": "tsc -b",
     "test": "vitest",
+    "test:run": "vitest run",
     "test:e2e": "playwright test",
-    "format": "npx @biomejs/biome format --write ./",
-    "lint": "npx @biomejs/biome lint --write ./"
+    "format": "biome format --write ./",
+    "lint": "biome lint --write ./",
+    "lint:ci": "biome ci ./"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",

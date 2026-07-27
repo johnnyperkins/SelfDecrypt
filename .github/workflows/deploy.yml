@@ -35,19 +35,19 @@ jobs:
         run: npm ci
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Test
-        run: npx vitest run
+        run: npm run test:run
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox webkit
 
       - name: E2E tests
-        run: npx playwright test
+        run: npm run test:e2e
 
       - name: Lint and format
-        run: npx @biomejs/biome ci ./
+        run: npm run lint:ci
 
   build:
     needs: test

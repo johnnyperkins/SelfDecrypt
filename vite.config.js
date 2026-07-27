@@ -23,6 +23,7 @@ const CSP = [
   "base-uri 'none'",
 ].join('; ')
 
+/** @returns {import('vite').Plugin} */
 function cspPlugin() {
   return {
     name: 'inline-csp',
@@ -30,15 +31,13 @@ function cspPlugin() {
     // A tag descriptor rather than a string replace on '<head>': Vite and
     // viteSingleFile are free to change that formatting, and String.replace
     // fails silently on a miss - which would ship an artifact with no policy.
-    transformIndexHtml: () => ({
-      tags: [
-        {
-          tag: 'meta',
-          attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP },
-          injectTo: 'head-prepend',
-        },
-      ],
-    }),
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP },
+        injectTo: 'head-prepend',
+      },
+    ],
   }
 }
 
@@ -53,10 +52,12 @@ const artifactPlugins = () => [viteSingleFile(), cspPlugin()]
 // src>` tags, so the live page cannot clone itself; getSelfHtml() falls back to
 // this endpoint to obtain a fully self-contained copy. Never part of the prod
 // bundle (apply: 'serve').
+/** @returns {import('vite').Plugin} */
 function selfHtmlDevPlugin() {
   /** @type {Promise<string> | null} */
   let cache = null
 
+  /** @param {string} root */
   const buildSelfHtml = async (root) => {
     // configFile: false keeps this build from re-loading vite.config.js (which
     // would re-add selfHtmlDevPlugin and recurse). write: false leaves dist/
@@ -86,11 +87,17 @@ function selfHtmlDevPlugin() {
       process.env.NODE_ENV = prevNodeEnv
     }
 
-    const outputs = Array.isArray(result) ? result[0].output : result.output
-    const htmlAsset = outputs.find(
+    // `build()` returns a watcher only when build.watch is set, which it is
+    // not here; narrow so the output is reachable without a cast at each use.
+    const builds = Array.isArray(result) ? result : [result]
+    const output = builds.flatMap((entry) =>
+      'output' in entry ? entry.output : [],
+    )
+    const htmlAsset = output.find(
+      /** @returns {chunk is import('rollup').OutputAsset} */
       (chunk) => chunk.type === 'asset' && chunk.fileName.endsWith('.html'),
     )
-    if (!htmlAsset) {
+    if (!htmlAsset || typeof htmlAsset.source !== 'string') {
       throw new Error('Self build produced no HTML asset')
     }
     return htmlAsset.source
@@ -140,6 +147,11 @@ export default {
   },
   build: {
     outDir: 'dist',
+    // The polyfill scans for <link rel="modulepreload"> and fetches them. A
+    // single-file build has none, so it never fires - but it is the only
+    // `fetch(` in an artifact advertised as making zero network requests, and
+    // anyone auditing the file finds it before they find out it is inert.
+    modulePreload: { polyfill: false },
     rollupOptions: {
       input: 'index.html',
     },

@@ -28,8 +28,8 @@ const setNativeBase64 = (present: boolean): void => {
     Uint8Array.prototype.toBase64 = stubToBase64
     Uint8Array.fromBase64 = stubFromBase64
   } else {
-    delete Uint8Array.prototype.toBase64
-    delete Uint8Array.fromBase64
+    Reflect.deleteProperty(Uint8Array.prototype, 'toBase64')
+    Reflect.deleteProperty(Uint8Array, 'fromBase64')
   }
 }
 
@@ -40,12 +40,12 @@ afterEach(() => {
   if (originalToBase64) {
     Uint8Array.prototype.toBase64 = originalToBase64
   } else {
-    delete Uint8Array.prototype.toBase64
+    Reflect.deleteProperty(Uint8Array.prototype, 'toBase64')
   }
   if (originalFromBase64) {
     Uint8Array.fromBase64 = originalFromBase64
   } else {
-    delete Uint8Array.fromBase64
+    Reflect.deleteProperty(Uint8Array, 'fromBase64')
   }
 })
 

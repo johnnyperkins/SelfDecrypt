@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    // e2e code inside page.evaluate() runs in the browser.
+    "lib": ["ES2023", "DOM"],
+
+    /* vite.config.js is plain JS; check it rather than leave the build config
+       as the one unchecked file in the repo. */
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["e2e", "playwright.config.ts", "vite.config.js"]
+}
