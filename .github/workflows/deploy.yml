@@ -5,10 +5,14 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# Read-only floor, with each job widening only to what it needs. This does not
+# make the supply chain safe - `npm ci` runs install scripts from the whole
+# dependency tree in the same job that produces dist/index.html, so a malicious
+# dependency can still poison the artifact. What it buys is that such a
+# dependency cannot also push commits or forge releases. The floor matters most
+# for jobs added later without a permissions block of their own.
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: pages
@@ -48,6 +52,11 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # configure-pages only reads: its `enablement` input defaults to false,
+      # so it never creates the Pages site.
+      pages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -81,6 +90,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write # deploy-pages authenticates with OIDC
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -92,6 +104,8 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # creating a release writes a tag
     steps:
       - name: Download dist artifact
         uses: actions/download-artifact@v4
@@ -100,7 +114,10 @@ jobs:
           path: dist
 
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        # Pinned by digest, not tag: this is the one job holding contents:
+        # write, and a third-party tag can be repointed at any commit.
+        # softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
           tag_name: build-${{ github.run_number }}
           name: Build ${{ github.run_number }}
