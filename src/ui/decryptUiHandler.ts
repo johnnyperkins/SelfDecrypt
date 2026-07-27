@@ -87,8 +87,8 @@ export const createDecryptHandler =
       decryptButton,
       { idle: 'Decrypt', loading: 'Decrypting...' },
       async () => {
-        // atob throws on malformed base64, so a corrupted payload is funnelled
-        // into the same inline-error path as a wrong password.
+        // base64ToUint8Array throws on malformed input, so a corrupted payload
+        // is funnelled into the same inline-error path as a wrong password.
         let ciphertextBytes: Uint8Array
         try {
           ciphertextBytes = base64ToUint8Array(payload.ciphertext)

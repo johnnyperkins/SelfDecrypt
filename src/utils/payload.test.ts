@@ -51,6 +51,23 @@ describe('serializePayloadScript / parsePayloadJson', () => {
     })
   })
 
+  it('reports a newer version as unsupported, not corrupt', () => {
+    // The data is intact and the reader is stale - the opposite situation to
+    // corruption, and the opposite advice to give the person holding the file.
+    expect(parsePayloadJson('{"version":3,"ciphertext":"AAAA"}')).toEqual({
+      kind: 'unsupported',
+      version: 3,
+    })
+  })
+
+  it('still reports an older version as corrupt', () => {
+    // v1 was never released as a payload format, so a v1 block means damage
+    // or tampering rather than a file from the future.
+    expect(parsePayloadJson('{"version":1,"ciphertext":"AAAA"}')).toEqual({
+      kind: 'corrupt',
+    })
+  })
+
   it('reports corrupt when ciphertext is missing', () => {
     expect(parsePayloadJson('{"version":2}')).toEqual({ kind: 'corrupt' })
   })

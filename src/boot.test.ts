@@ -62,6 +62,16 @@ describe('boot', () => {
     expect(error?.textContent).toMatch(/corrupted/i)
   })
 
+  it('tells the user their tool is stale, not their file broken, on a newer payload', () => {
+    boot({ kind: 'unsupported', version: 3 }, SNAPSHOT)
+
+    expect(queryId('encryptButton')).not.toBeNull()
+    const error = queryId<HTMLParagraphElement>('errorMessage')
+    expect(error?.hidden).toBe(false)
+    expect(error?.textContent).toMatch(/v3/)
+    expect(error?.textContent).not.toMatch(/corrupt/i)
+  })
+
   it('toggles decrypt -> encrypt -> decrypt, showing the back-link only with a payload', () => {
     boot({ kind: 'present', payload }, SNAPSHOT)
 

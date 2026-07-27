@@ -138,6 +138,13 @@ export const boot = (
     showEncryptUi()
     if (payloadResult.kind === 'corrupt') {
       showError('Embedded payload corrupted - file cannot be decrypted.')
+    } else if (payloadResult.kind === 'unsupported') {
+      // The contents are intact; this copy of the tool just predates the
+      // format. Saying "corrupted" here would send someone hunting for a
+      // backup they do not need.
+      showError(
+        `This file uses payload format v${payloadResult.version}, which this copy of the tool cannot read. Open it with a newer SelfDecrypt.`,
+      )
     }
   }
 }

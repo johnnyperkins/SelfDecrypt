@@ -17,6 +17,11 @@ const TYPE_FILE = 1
 //     [u32 nameLen][name utf8]
 //     [u32 dataLen][data bytes]
 
+// Lengths go into the container as u32. setUint32 wraps silently past this,
+// which would encode a vault that decodes to different bytes than it held -
+// worse than refusing, since the failure only surfaces on the recipient's end.
+const MAX_U32 = 0xffffffff
+
 export const encodeContainer = (entries: ContainerEntry[]): Uint8Array => {
   if (entries.length === 0) {
     throw new Error('Container must have at least one entry')
@@ -31,6 +36,9 @@ export const encodeContainer = (entries: ContainerEntry[]): Uint8Array => {
 
   let totalLength = 1 + 4
   for (const entry of encoded) {
+    if (entry.name.length > MAX_U32 || entry.data.length > MAX_U32) {
+      throw new Error('Container entry is too large to encode')
+    }
     totalLength += 1 + 4 + entry.name.length + 4 + entry.data.length
   }
 
