@@ -77,27 +77,31 @@ export const getDecryptPageElements = () => ({
   decryptResults: getRequiredElement<HTMLDivElement>('decryptResults'),
 })
 
-const showMessage = (id: string, message: string): void => {
-  const element = getRequiredElement<HTMLParagraphElement>(id)
+// Element-based rather than id-based so callers that already hold a reference
+// (the password-strength hint) get the same show/hide semantics instead of
+// growing a third copy that drifts - notably clearing the text, not just
+// hiding it, so nothing stale is left in the DOM.
+export const setMessage = (element: HTMLElement, message: string): void => {
   element.textContent = message
   element.hidden = false
 }
 
-const clearMessage = (id: string): void => {
-  const element = getRequiredElement<HTMLParagraphElement>(id)
+export const hideMessage = (element: HTMLElement): void => {
   element.textContent = ''
   element.hidden = true
 }
 
 export const showError = (message: string): void =>
-  showMessage('errorMessage', message)
+  setMessage(getRequiredElement('errorMessage'), message)
 
-export const clearError = (): void => clearMessage('errorMessage')
+export const clearError = (): void =>
+  hideMessage(getRequiredElement('errorMessage'))
 
 export const showStatus = (message: string): void =>
-  showMessage('statusMessage', message)
+  setMessage(getRequiredElement('statusMessage'), message)
 
-export const clearStatus = (): void => clearMessage('statusMessage')
+export const clearStatus = (): void =>
+  hideMessage(getRequiredElement('statusMessage'))
 
 // Wipes what the previous attempt left on screen. Every handler opens with
 // this: output left standing beside a fresh error reads as if the failed

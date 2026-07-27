@@ -154,6 +154,9 @@ export const createEncryptHandler = ({
         )
 
         passwordInput.value = ''
+        // Through the event the hint listens for, so "the hint tracks the
+        // field" stays a single rule with a single sync path.
+        passwordInput.dispatchEvent(new Event('input'))
         showStatus('Encrypted - download ready below')
       },
     )

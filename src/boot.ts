@@ -3,6 +3,7 @@ import decryptTemplate from './templates/decryptTemplate.html?raw'
 import encryptTemplate from './templates/encryptTemplate.html?raw'
 import { createDecryptHandler } from './ui/decryptUiHandler'
 import { createEncryptHandler } from './ui/encryptUiHandler'
+import { bindPasswordStrengthHint } from './ui/passwordStrengthHint'
 import {
   formatFileSize,
   getDecryptPageElements,
@@ -98,6 +99,7 @@ export const boot = (
     submitOnEnter(passwordInput, encryptButton)
 
     fileInput.addEventListener('change', handleFilesSelected)
+    bindPasswordStrengthHint(passwordInput)
 
     // Both footer links only make sense in a generated file: "back to decrypt"
     // needs a payload to return to, and an empty copy of a document that is

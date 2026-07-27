@@ -8,6 +8,7 @@
   --accent-contrast: #021204;
   --bg-inset: rgba(0, 0, 0, 0.3);
   --danger: #ff3860;
+  --warning: #ffd166;
 
   font-family: ui-monospace, 'Cascadia Code', 'Fira Code', 'JetBrains Mono',
     'SF Mono', Menlo, Consolas, monospace;
@@ -311,8 +312,13 @@ textarea {
   word-break: break-word;
 }
 
-.error {
+.error,
+.status,
+.password-strength {
   margin: 0;
+}
+
+.error {
   color: var(--danger);
   text-shadow: 0 0 8px color-mix(in srgb, var(--danger) 40%, transparent);
 }
@@ -329,6 +335,31 @@ textarea {
 .status::before {
   content: '[ok] ';
   opacity: 0.7;
+}
+
+/* Sits tight under the password field it describes, rather than as its own
+   row in the form's gap. */
+.password-strength {
+  margin: -0.25rem 0 0;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
+.password-strength::before {
+  content: '[' attr(data-level) '] ';
+  opacity: 0.7;
+}
+
+.password-strength[data-level='weak'] {
+  color: var(--danger);
+}
+
+.password-strength[data-level='fair'] {
+  color: var(--warning);
+}
+
+.password-strength[data-level='strong'] {
+  color: var(--accent);
 }
 
 /* Collapse when every link is hidden */
