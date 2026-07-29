@@ -191,10 +191,7 @@ describe('createEncryptHandler', () => {
   })
 
   it('shows an error and re-enables the button on encryption failure', async () => {
-    encryptBytesMock.mockResolvedValue({
-      success: false,
-      error: 'EncryptionFailed' as never,
-    })
+    encryptBytesMock.mockResolvedValue({ success: false })
     const { elements, handleEncrypt, handleFilesSelected } = buildHandler()
     pickFiles(elements, handleFilesSelected, [new File(['data'], 'secret.txt')])
     elements.passwordInput.value = 'pw'

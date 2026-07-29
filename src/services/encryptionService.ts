@@ -1,17 +1,11 @@
 import { Decrypter, Encrypter } from 'age-encryption'
 
-export enum EncryptionError {
-  EncryptionFailed = 'EncryptionFailed',
-  DecryptionFailed = 'DecryptionFailed',
-}
-
-export type EncryptionResultSuccess = {
-  success: true
-  value: Uint8Array<ArrayBufferLike>
-}
-export type EncryptionResultFailure = { success: false; error: EncryptionError }
-
-export type EncryptionResult = EncryptionResultSuccess | EncryptionResultFailure
+// Failure carries no detail on purpose: which operation failed is already
+// known at the call site, and the underlying cause goes to the console for
+// whoever is debugging - the UI shows the same message either way.
+export type EncryptionResult =
+  | { success: true; value: Uint8Array<ArrayBufferLike> }
+  | { success: false }
 
 export const encryptBytes = async (
   bytes: Uint8Array,
@@ -25,11 +19,11 @@ export const encryptBytes = async (
     return { success: true, value: encryptedBytes }
   } catch (error) {
     console.error(error)
-    return { success: false, error: EncryptionError.EncryptionFailed }
+    return { success: false }
   }
 }
 
-export const decryptFile = async (
+export const decryptBytes = async (
   ciphertext: Uint8Array,
   password: string,
 ): Promise<EncryptionResult> => {
@@ -40,6 +34,6 @@ export const decryptFile = async (
     return { success: true, value: decryptedBytes }
   } catch (error) {
     console.error(error)
-    return { success: false, error: EncryptionError.DecryptionFailed }
+    return { success: false }
   }
 }

@@ -1,21 +1,23 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { boot } from './boot'
-import { decryptFile } from './services/encryptionService'
+import { decryptBytes } from './services/encryptionService'
 import { mountShell } from './testing/mountTemplate'
 import { yieldToPaint } from './ui/withButtonLoading'
 import type { Payload } from './utils/payload'
 
 vi.mock('./services/encryptionService', () => ({
-  decryptFile: vi.fn(),
+  decryptBytes: vi.fn(),
   encryptBytes: vi.fn(),
 }))
 
-const decryptFileMock = vi.mocked(decryptFile)
+const decryptBytesMock = vi.mocked(decryptBytes)
 
+// Marked like a real artifact: getSelfHtml sanitizes the snapshot in its
+// production branch and rejects one with no data-sd markers.
 const SNAPSHOT =
-  '<!DOCTYPE html>\n<html><head></head><body><script>1</script></body></html>'
+  '<!DOCTYPE html>\n<html data-sd><head data-sd></head><body data-sd><script data-sd type="module">1</script></body></html>'
 
 const payload: Payload = { version: 2, ciphertext: 'AAAA' }
 
@@ -28,10 +30,16 @@ describe('boot', () => {
     vi.restoreAllMocks()
     // restoreAllMocks only unwinds spies; a mockImplementation left on a
     // vi.mock factory fn would leak into later tests.
-    decryptFileMock.mockReset()
+    decryptBytesMock.mockReset()
     vi.unstubAllEnvs()
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  })
+
+  // A failing assertion between useFakeTimers() and an inline useRealTimers()
+  // would leave every later test running on fake timers.
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('renders the decrypt UI with a generic vault label and size when a payload is present', () => {
@@ -88,7 +96,7 @@ describe('boot', () => {
 
   it('ignores Enter on the password field while a run is already in flight', async () => {
     // Each scrypt run costs ~256 MB, so a held Enter key must not stack them.
-    decryptFileMock.mockImplementation(
+    decryptBytesMock.mockImplementation(
       () => new Promise(() => {}), // never settles: the first run stays in flight
     )
     boot({ kind: 'present', payload }, SNAPSHOT)
@@ -103,13 +111,13 @@ describe('boot', () => {
     pressEnter()
     await yieldToPaint()
     expect(button.disabled).toBe(true)
-    expect(decryptFileMock).toHaveBeenCalledTimes(1)
+    expect(decryptBytesMock).toHaveBeenCalledTimes(1)
 
     pressEnter()
     pressEnter()
     await yieldToPaint()
 
-    expect(decryptFileMock).toHaveBeenCalledTimes(1)
+    expect(decryptBytesMock).toHaveBeenCalledTimes(1)
   })
 
   it('downloads an empty copy (payload-free) from a clone, and hides the link otherwise', async () => {
@@ -134,7 +142,9 @@ describe('boot', () => {
 
     expect(clickSpy).toHaveBeenCalled()
     const downloaded = await blobs[blobs.length - 1].text()
-    expect(downloaded).toBe(SNAPSHOT)
+    // The snapshot passes through sanitizeSnapshot, so compare structure,
+    // not the exact string.
+    expect(downloaded).toMatch(/<script[^>]*type="module"[^>]*>1<\/script>/)
     expect(downloaded).not.toContain('id="payload"')
   })
 })

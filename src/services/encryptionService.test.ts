@@ -1,86 +1,54 @@
 import { describe, expect, it } from 'vitest'
-import { EncryptionError, decryptFile, encryptBytes } from './encryptionService'
-import type {
-  EncryptionResultFailure,
-  EncryptionResultSuccess,
-} from './encryptionService'
+import { decryptBytes, encryptBytes } from './encryptionService'
 
-describe('encryption utils', () => {
-  describe('encryptBytes & decryptFile', () => {
-    it('encrypts and decrypts bytes', async () => {
-      const content = 'plain text oh no!'
-      const bytes = new TextEncoder().encode(content)
-      const password = 'theywillneverguessthis'
+describe('encryption service', () => {
+  it('round-trips bytes through encrypt and decrypt', async () => {
+    const content = 'plain text oh no!'
+    const bytes = new TextEncoder().encode(content)
+    const password = 'theywillneverguessthis'
 
-      // encrypt
-      const encryptedResult = (await encryptBytes(
-        bytes,
-        password,
-      )) as EncryptionResultSuccess
-      expect(encryptedResult.success).toBe(true)
-      expect(encryptedResult.value).toBeInstanceOf(Uint8Array)
+    const encrypted = await encryptBytes(bytes, password)
+    expect(encrypted.success).toBe(true)
+    if (!encrypted.success) {
+      return
+    }
+    expect(encrypted.value).toBeInstanceOf(Uint8Array)
 
-      // decrypt
-      const decryptedResult = (await decryptFile(
-        encryptedResult.value,
-        password,
-      )) as EncryptionResultSuccess
-      expect(decryptedResult.success).toBe(true)
-      expect(decryptedResult.value).toBeInstanceOf(Uint8Array)
-      expect(new TextDecoder().decode(decryptedResult.value)).toEqual(content)
-    })
+    const decrypted = await decryptBytes(encrypted.value, password)
+    expect(decrypted.success).toBe(true)
+    if (!decrypted.success) {
+      return
+    }
+    expect(new TextDecoder().decode(decrypted.value)).toEqual(content)
   })
 
-  describe('encryptBytes', () => {
-    it('returns EncryptionFailed on error', async () => {
-      const data = null
-      const password = 'whoCares?'
-      const result = (await encryptBytes(
-        // @ts-expect-error testing invalid data to cause failure
-        data,
-        password,
-      )) as EncryptionResultFailure
+  it('returns a failure result instead of throwing on invalid input', async () => {
+    const result = await encryptBytes(
+      // @ts-expect-error testing invalid data to cause failure
+      null,
+      'whoCares?',
+    )
 
-      expect(result.success).toBe(false)
-      expect(result.error).toBe(EncryptionError.EncryptionFailed)
-    })
+    expect(result.success).toBe(false)
   })
 
-  describe('decryptFile', () => {
-    it('returns a DecryptionFailed error result if decryption fails due to incorrect password', async () => {
-      const bytes = new TextEncoder().encode('wow')
-      const password = 'guess_me'
-      const wrongPassword = 'is-it-this'
+  it('returns a failure result on a wrong password', async () => {
+    const bytes = new TextEncoder().encode('wow')
 
-      // encrypt
-      const encryptResult = (await encryptBytes(
-        bytes,
-        password,
-      )) as EncryptionResultSuccess
-      expect(encryptResult.success).toBe(true)
+    const encrypted = await encryptBytes(bytes, 'guess_me')
+    expect(encrypted.success).toBe(true)
+    if (!encrypted.success) {
+      return
+    }
 
-      // attempt decrypt
-      const ciphertext = encryptResult.value
-      const decryptResult = (await decryptFile(
-        ciphertext,
-        wrongPassword,
-      )) as EncryptionResultFailure
+    const decrypted = await decryptBytes(encrypted.value, 'is-it-this')
+    expect(decrypted.success).toBe(false)
+  })
 
-      expect(decryptResult.success).toBe(false)
-      expect(decryptResult.error).toBe(EncryptionError.DecryptionFailed)
-    })
+  it('returns a failure result on invalid ciphertext', async () => {
+    const invalidCiphertext = new Uint8Array([1, 2, 3])
 
-    it('returns a DecryptionFailed error result if decryption fails for invalid ciphertext', async () => {
-      const invalidCiphertext = new Uint8Array([1, 2, 3]) // invalid age-encrypted data
-      const password = 'blah'
-
-      const decryptResult = (await decryptFile(
-        invalidCiphertext,
-        password,
-      )) as EncryptionResultFailure
-
-      expect(decryptResult.success).toBe(false)
-      expect(decryptResult.error).toBe(EncryptionError.DecryptionFailed)
-    })
+    const result = await decryptBytes(invalidCiphertext, 'blah')
+    expect(result.success).toBe(false)
   })
 })

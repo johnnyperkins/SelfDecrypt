@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { EncryptionError, decryptFile } from '../services/encryptionService'
+import { decryptBytes } from '../services/encryptionService'
+import decryptTemplate from '../templates/decryptTemplate.html?raw'
 import { mountTemplate } from '../testing/mountTemplate'
 import { type ContainerEntry, encodeContainer } from '../utils/container'
 import { getDecryptPageElements, getRequiredElement } from '../utils/dom'
@@ -10,28 +11,16 @@ import type { Payload } from '../utils/payload'
 import { createDecryptHandler } from './decryptUiHandler'
 import { yieldToPaint } from './withButtonLoading'
 
-// Only decryptFile is stubbed; EncryptionError stays real so failure results
-// built here match what the handler receives in production.
-vi.mock('../services/encryptionService', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../services/encryptionService')>()),
-  decryptFile: vi.fn(),
+vi.mock('../services/encryptionService', () => ({
+  decryptBytes: vi.fn(),
 }))
 
-const decryptFileMock = vi.mocked(decryptFile)
-
-const decryptDom = `
-  <input type="password" id="decryptPassword">
-  <button id="decryptButton">Decrypt</button>
-  <span id="decryptVaultInfo"></span>
-  <p id="errorMessage" class="error" hidden></p>
-  <p id="statusMessage" class="status" hidden></p>
-  <div id="decryptResults" hidden></div>
-`
+const decryptBytesMock = vi.mocked(decryptBytes)
 
 const textBytes = (text: string): Uint8Array => new TextEncoder().encode(text)
 
 const resolveContainer = (entries: ContainerEntry[]): void => {
-  decryptFileMock.mockResolvedValue({
+  decryptBytesMock.mockResolvedValue({
     success: true,
     value: encodeContainer(entries),
   })
@@ -63,7 +52,7 @@ const stubClipboard = (writeText: () => Promise<void>): void => {
 
 describe('createDecryptHandler', () => {
   beforeEach(() => {
-    mountTemplate(decryptDom)
+    mountTemplate(decryptTemplate)
     vi.clearAllMocks()
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
@@ -77,7 +66,7 @@ describe('createDecryptHandler', () => {
     const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
     expect(error.hidden).toBe(false)
     expect(error.textContent).toMatch(/enter the decryption password/i)
-    expect(decryptFileMock).not.toHaveBeenCalled()
+    expect(decryptBytesMock).not.toHaveBeenCalled()
   })
 
   it('renders a text entry with a working copy button and no forced download', async () => {
@@ -181,7 +170,7 @@ describe('createDecryptHandler', () => {
   })
 
   it('shows the corrupt-payload error when the container fails to decode', async () => {
-    decryptFileMock.mockResolvedValue({
+    decryptBytesMock.mockResolvedValue({
       success: true,
       value: new Uint8Array([99, 99, 99]),
     })
@@ -200,10 +189,7 @@ describe('createDecryptHandler', () => {
   })
 
   it('shows an error and re-enables the button on decryption failure', async () => {
-    decryptFileMock.mockResolvedValue({
-      success: false,
-      error: EncryptionError.DecryptionFailed,
-    })
+    decryptBytesMock.mockResolvedValue({ success: false })
     const { decryptPasswordInput, decryptButton, handler } = buildHandler()
     decryptPasswordInput.value = 'wrong'
 
@@ -228,7 +214,7 @@ describe('createDecryptHandler', () => {
     expect(error.hidden).toBe(false)
     expect(error.textContent).toMatch(/incorrect password or corrupted file/i)
     expect(decryptButton.disabled).toBe(false)
-    expect(decryptFileMock).not.toHaveBeenCalled()
+    expect(decryptBytesMock).not.toHaveBeenCalled()
   })
 
   it('clears results from an earlier decrypt when a later attempt fails', async () => {
@@ -240,10 +226,7 @@ describe('createDecryptHandler', () => {
     expect(decryptResults.hidden).toBe(false)
     expect(decryptResults.textContent).toContain('secret')
 
-    decryptFileMock.mockResolvedValue({
-      success: false,
-      error: EncryptionError.DecryptionFailed,
-    })
+    decryptBytesMock.mockResolvedValue({ success: false })
     decryptPasswordInput.value = 'wrong'
     await handler()
 
@@ -258,7 +241,7 @@ describe('createDecryptHandler', () => {
       success: true
       value: Uint8Array
     }) => void = () => {}
-    decryptFileMock.mockReturnValue(
+    decryptBytesMock.mockReturnValue(
       new Promise((resolve) => {
         resolveDecrypt = resolve
       }),

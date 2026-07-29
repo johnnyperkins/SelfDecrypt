@@ -1,4 +1,4 @@
-import { decryptFile } from '../services/encryptionService'
+import { decryptBytes } from '../services/encryptionService'
 import type { ContainerEntry } from '../utils/container'
 import { decodeContainer } from '../utils/container'
 import {
@@ -97,7 +97,7 @@ export const createDecryptHandler =
           return
         }
 
-        const decryptResult = await decryptFile(
+        const decryptResult = await decryptBytes(
           ciphertextBytes,
           decryptPassword,
         )
