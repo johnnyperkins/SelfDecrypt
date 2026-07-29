@@ -1,114 +1,19 @@
-import { mkdtemp, readFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { type Download, type Page, expect, test } from '@playwright/test'
-
-const PASSWORD = 'correct horse battery staple'
-
-interface TestFile {
-  name: string
-  mimeType: string
-  buffer: Buffer
-}
-
-const textFile: TestFile = {
-  name: 'secret.txt',
-  mimeType: 'text/plain',
-  buffer: Buffer.from('hello from selfdecrypt e2e\n'),
-}
-
-const binaryFile: TestFile = {
-  name: 'blob.bin',
-  mimeType: 'application/octet-stream',
-  buffer: Buffer.from(Uint8Array.from({ length: 256 }, (_, i) => i)),
-}
-
-const NOTE_TEXT = 'top secret note: the cake is a lie'
-
-// Encrypts files and/or a text note through the UI and returns the path of
-// the downloaded SelfDecrypt.html. First run in dev mode triggers an
-// in-process production build behind /__self.html, so allow a generous
-// timeout.
-async function encryptToSelfHtml(
-  page: Page,
-  options: { files?: TestFile[]; text?: string; password: string },
-): Promise<string> {
-  const { files = [], text, password } = options
-
-  await page.goto('/')
-  await fillEncryptForm(page, { files, text, password })
-
-  await expect(page.locator('#statusMessage')).toHaveText(
-    /Encrypted - download ready below/,
-    {
-      timeout: 60_000,
-    },
-  )
-
-  const downloadPromise = page.waitForEvent('download')
-  await page.click('#downloadLink')
-  const download = await downloadPromise
-  expect(download.suggestedFilename()).toBe('SelfDecrypt.html')
-
-  const dir = await mkdtemp(join(tmpdir(), 'selfdecrypt-e2e-'))
-  const savedPath = join(dir, 'SelfDecrypt.html')
-  await download.saveAs(savedPath)
-  return savedPath
-}
-
-// Fills the encrypt form (assumed already rendered) and clicks Encrypt.
-async function fillEncryptForm(
-  page: Page,
-  options: { files?: TestFile[]; text?: string; password: string },
-): Promise<void> {
-  const { files = [], text, password } = options
-
-  if (files.length > 0) {
-    await page.setInputFiles('#fileInput', files)
-    await expect(page.locator('#selectedFilesList li')).toHaveCount(
-      files.length,
-    )
-  }
-  if (text !== undefined) {
-    await page.fill('#textInput', text)
-  }
-  await page.fill('#passwordInput', password)
-  await page.click('#encryptButton')
-}
-
-async function downloadedBytes(download: Download): Promise<Buffer> {
-  const path = await download.path()
-  return readFile(path)
-}
-
-// Opens a generated file, decrypts it, and returns the download it triggers -
-// either the auto-download of a single-file vault or the one started by
-// clicking `downloadSelector` in the results list.
-async function decryptAndDownload(
-  page: Page,
-  selfHtmlPath: string,
-  password: string,
-  downloadSelector?: string,
-): Promise<Download> {
-  await page.goto(`file://${selfHtmlPath}`)
-  await page.fill('#decryptPassword', password)
-
-  const downloadPromise = page.waitForEvent('download')
-  await page.click('#decryptButton')
-  if (downloadSelector) {
-    await page.click(downloadSelector)
-  }
-  return downloadPromise
-}
-
-// A generated artifact must not leak plaintext secrets and must carry exactly
-// one payload block (clones must not accumulate stale payloads).
-function expectCleanArtifact(html: string, secrets: string[]): void {
-  for (const secret of secrets) {
-    expect(html).not.toContain(secret)
-  }
-  expect(html.match(/id="payload"/g)).toHaveLength(1)
-}
+import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import {
+  NOTE_TEXT,
+  PASSWORD,
+  type TestFile,
+  binaryFile,
+  decryptAndDownload,
+  downloadedBytes,
+  encryptToSelfHtml,
+  expectCleanArtifact,
+  fillEncryptForm,
+  saveGeneratedVault,
+  textFile,
+} from './helpers'
 
 test('text-only roundtrip renders the note with a Copy button', async ({
   page,
@@ -207,6 +112,29 @@ test('single file with no note auto-downloads on decrypt', async ({ page }) => {
   await expect(page.locator('#statusMessage')).toHaveText(
     /Decrypted - download started/,
   )
+})
+
+test('a multi-megabyte file roundtrips byte for byte', async ({ page }) => {
+  // The full pipeline - encrypt, base64, snapshot splice, blob download,
+  // reopen from file://, parse the multi-MB inline JSON, decode, decrypt -
+  // holds several copies of the vault at once; the small fixtures above never
+  // stress it.
+  test.slow()
+  const bigFile: TestFile = {
+    name: 'big.bin',
+    mimeType: 'application/octet-stream',
+    buffer: randomBytes(4 * 1024 * 1024),
+  }
+
+  const selfHtmlPath = await encryptToSelfHtml(page, {
+    files: [bigFile],
+    password: PASSWORD,
+  })
+
+  const download = await decryptAndDownload(page, selfHtmlPath, PASSWORD)
+
+  expect(download.suggestedFilename()).toBe(bigFile.name)
+  expect(await downloadedBytes(download)).toEqual(bigFile.buffer)
 })
 
 test('wrong password shows error and downloads nothing', async ({ page }) => {
@@ -387,19 +315,7 @@ test('cloning chains: a generated file produces a working second-generation clon
     files: [binaryFile],
     password: gen2Password,
   })
-  await expect(page.locator('#statusMessage')).toHaveText(
-    /Encrypted - download ready below/,
-    {
-      timeout: 60_000,
-    },
-  )
-
-  const downloadPromise = page.waitForEvent('download')
-  await page.click('#downloadLink')
-  const download = await downloadPromise
-  const dir = await mkdtemp(join(tmpdir(), 'selfdecrypt-e2e-gen2-'))
-  const gen2Path = join(dir, 'SelfDecrypt.html')
-  await download.saveAs(gen2Path)
+  const gen2Path = await saveGeneratedVault(page)
 
   // Gen2 clone must decrypt on its own, carry the new payload only, and not
   // remember gen1's file.
@@ -418,4 +334,49 @@ test('cloning chains: a generated file produces a working second-generation clon
 
   const gen2Html = await readFile(gen2Path, 'utf8')
   expectCleanArtifact(gen2Html, [textFile.name, binaryFile.name])
+})
+
+test('extension-injected DOM does not ship inside generated clones', async ({
+  page,
+}) => {
+  const gen1Path = await encryptToSelfHtml(page, {
+    files: [textFile],
+    password: PASSWORD,
+  })
+
+  // Simulate a content script that mutates the DOM before the app captures
+  // its snapshot: init scripts run before page scripts, so this listener is
+  // registered - and fires - ahead of the app's own DOMContentLoaded capture.
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style')
+      style.className = 'evil-extension'
+      style.textContent = '.evil { color: red }'
+      document.head.appendChild(style)
+      const banner = document.createElement('div')
+      banner.id = 'evil-banner'
+      banner.textContent = 'injected by extension'
+      document.body.appendChild(banner)
+      document.body.appendChild(document.createComment('evil-ext-comment'))
+    })
+  })
+
+  // Gen1 is built from a pristine dev build; the sanitizer only matters for
+  // clones built from a live artifact DOM, so encrypt inside gen1.
+  await page.goto(`file://${gen1Path}`)
+  await page.click('#switchToEncrypt')
+  await expect(page.locator('#encryptButton')).toBeVisible()
+  await fillEncryptForm(page, { text: NOTE_TEXT, password: PASSWORD })
+  const gen2Path = await saveGeneratedVault(page)
+
+  const gen2Html = await readFile(gen2Path, 'utf8')
+  expect(gen2Html).not.toContain('evil-extension')
+  expect(gen2Html).not.toContain('evil-banner')
+  expect(gen2Html).not.toContain('evil-ext-comment')
+
+  // And the sanitized clone still works.
+  await page.goto(`file://${gen2Path}`)
+  await page.fill('#decryptPassword', PASSWORD)
+  await page.click('#decryptButton')
+  await expect(page.locator('#decryptResults pre')).toHaveText(NOTE_TEXT)
 })
