@@ -151,6 +151,13 @@ export const createEncryptHandler = ({
           return
         }
 
+        // The user may have switched modes while scrypt ran: the encrypt UI
+        // is gone, and a download link created on the detached anchor would
+        // strand its blob past every release path.
+        if (!downloadLink.isConnected) {
+          return
+        }
+
         const clone = insertPayloadIntoSnapshot(
           selfHtml,
           makePayload(uint8ArrayToBase64(encryptResult.value)),

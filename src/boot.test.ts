@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { boot } from './boot'
-import { decryptBytes } from './services/encryptionService'
+import { decryptBytes, encryptBytes } from './services/encryptionService'
 import { mountShell } from './testing/mountTemplate'
 import { yieldToPaint } from './ui/withButtonLoading'
 import type { Payload } from './utils/payload'
@@ -13,6 +13,7 @@ vi.mock('./services/encryptionService', () => ({
 }))
 
 const decryptBytesMock = vi.mocked(decryptBytes)
+const encryptBytesMock = vi.mocked(encryptBytes)
 
 // Marked like a real artifact: getSelfHtml sanitizes the snapshot in its
 // production branch and rejects one with no data-sd markers.
@@ -31,6 +32,7 @@ describe('boot', () => {
     // restoreAllMocks only unwinds spies; a mockImplementation left on a
     // vi.mock factory fn would leak into later tests.
     decryptBytesMock.mockReset()
+    encryptBytesMock.mockReset()
     vi.unstubAllEnvs()
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
@@ -146,5 +148,35 @@ describe('boot', () => {
     // not the exact string.
     expect(downloaded).toMatch(/<script[^>]*type="module"[^>]*>1<\/script>/)
     expect(downloaded).not.toContain('id="payload"')
+  })
+
+  it('releases the vault blob when switching from encrypt back to decrypt', async () => {
+    // The swap destroys the download link element; the blob URL behind it - a
+    // full clone plus ciphertext - must not stay registered until unload.
+    vi.stubEnv('DEV', false)
+    encryptBytesMock.mockResolvedValue({
+      success: true,
+      value: new Uint8Array([1]),
+    })
+    const revokeSpy = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => {})
+
+    boot({ kind: 'present', payload }, SNAPSHOT)
+    queryId<HTMLAnchorElement>('switchToEncrypt')!.click()
+
+    queryId<HTMLTextAreaElement>('textInput')!.value = 'note'
+    queryId<HTMLInputElement>('passwordInput')!.value = 'pw'
+    queryId<HTMLButtonElement>('encryptButton')!.click()
+    await vi.waitFor(() =>
+      expect(queryId('downloadLinkContainer')!.hidden).toBe(false),
+    )
+
+    vi.useFakeTimers()
+    queryId<HTMLAnchorElement>('switchToDecrypt')!.click()
+    expect(queryId('decryptButton')).not.toBeNull()
+
+    vi.runAllTimers()
+    expect(revokeSpy).toHaveBeenCalledWith('blob:test')
   })
 })

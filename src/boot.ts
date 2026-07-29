@@ -10,6 +10,7 @@ import {
   getEncryptPageElements,
   getRequiredElement,
   initiateDownload,
+  releaseDownloadLink,
   showError,
 } from './utils/dom'
 import { approximateBase64Bytes } from './utils/encoding'
@@ -128,6 +129,10 @@ export const boot = (
       switchToDecrypt.hidden = false
       switchToDecrypt.addEventListener('click', (event) => {
         event.preventDefault()
+        // The mode swap destroys the link element; without this the blob
+        // behind it - a full clone plus ciphertext - stays registered until
+        // the page unloads, and every encrypt/switch cycle strands another.
+        releaseDownloadLink(downloadLink)
         showDecryptUi(payload)
       })
     }
