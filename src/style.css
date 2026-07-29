@@ -333,13 +333,8 @@ textarea {
   border: 0;
 }
 
-.error,
-.status,
-.password-strength {
-  margin: 0;
-}
-
 .error {
+  margin: 0;
   color: var(--danger);
   text-shadow: 0 0 8px color-mix(in srgb, var(--danger) 40%, transparent);
 }

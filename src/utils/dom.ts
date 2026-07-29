@@ -137,7 +137,9 @@ export const formatFileSize = (bytes: number): string => {
   const units = ['KB', 'MB', 'GB', 'TB']
   let size = bytes / 1024
   let unitIndex = 0
-  while (size >= 1024 && unitIndex < units.length - 1) {
+  // Advance while the *displayed* value would reach 1024: comparing the raw
+  // value lets 1023.99 KB slip through and render as "1024.0 KB".
+  while (Math.round(size * 10) >= 10240 && unitIndex < units.length - 1) {
     size /= 1024
     unitIndex++
   }

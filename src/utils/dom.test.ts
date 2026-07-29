@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearError,
   createDownloadLink,
+  formatFileSize,
   getRequiredElement,
   initiateDownload,
   releaseDownloadLink,
@@ -140,6 +141,29 @@ describe('DOM Utils', () => {
 
     it('throws a clear error when the element is missing', () => {
       expect(() => getRequiredElement('nope')).toThrow('Missing element #nope')
+    })
+  })
+
+  describe('formatFileSize', () => {
+    it.each([
+      [0, '0 B'],
+      [1023, '1023 B'],
+      [1024, '1.0 KB'],
+      [1536, '1.5 KB'],
+      [1048069, '1023.5 KB'],
+      [1048576, '1.0 MB'],
+      [1073741824, '1.0 GB'],
+      [1099511627776, '1.0 TB'],
+      // Past the largest unit the number keeps growing rather than lying.
+      [1024 * 1099511627776, '1024.0 TB'],
+    ])('formats %i bytes as %s', (bytes, expected) => {
+      expect(formatFileSize(bytes)).toBe(expected)
+    })
+
+    it('rolls over to the next unit instead of showing 1024.0', () => {
+      // 1,048,570 bytes is 1023.99 KB; rounding to one decimal must not
+      // display it as "1024.0 KB".
+      expect(formatFileSize(1048570)).toBe('1.0 MB')
     })
   })
 
