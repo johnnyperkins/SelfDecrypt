@@ -1,8 +1,11 @@
 name: Deploy to GitHub Pages
 
+# pull_request runs the test job only: checks must fail before a merge, not
+# after it has already landed on master and blocked the deploy.
 on:
   push:
     branches: [master]
+  pull_request:
   workflow_dispatch:
 
 # Read-only floor, with each job widening only to what it needs. This does not
@@ -14,9 +17,12 @@ on:
 permissions:
   contents: read
 
+# Deploys stay serialized in the shared 'pages' group; each PR gets its own
+# group so a new push cancels the superseded run instead of queueing behind
+# unrelated deploys.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -34,23 +40,45 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Cheap static checks first: a lint or type failure should not cost a
+      # browser download and a three-engine e2e run to discover.
+      - name: Lint and format
+        run: npm run lint:ci
+
       - name: Typecheck
         run: npm run typecheck
 
       - name: Test
         run: npm run test:run
 
+      - name: Get Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
       - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium firefox webkit
+
+      # Browsers came from the cache; the OS packages they need did not.
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium firefox webkit
 
       - name: E2E tests
         run: npm run test:e2e
 
-      - name: Lint and format
-        run: npm run lint:ci
-
   build:
     needs: test
+    # PRs only validate; building, deploying and releasing stay on master
+    # pushes. deploy and release inherit the skip through `needs`.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
