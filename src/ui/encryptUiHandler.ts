@@ -84,9 +84,10 @@ export const createEncryptHandler = ({
     releaseDownloadLink(downloadLink)
 
     const text = textInput.value
+    const hasText = text.trim() !== ''
     const password = passwordInput.value
 
-    if (selectedFiles.length === 0 && text.trim() === '') {
+    if (selectedFiles.length === 0 && !hasText) {
       showError('Please add at least one file or a text note')
       return
     }
@@ -105,21 +106,30 @@ export const createEncryptHandler = ({
         selfHtmlPromise.catch(() => {}) // handled below; avoids an unhandled rejection if encryption fails first
 
         const entries: ContainerEntry[] = []
-        if (text.trim() !== '') {
+        if (hasText) {
           entries.push({
             type: 'text',
             name: '',
             data: new TextEncoder().encode(text),
           })
         }
-        const fileBuffers = await Promise.all(
-          selectedFiles.map((file) => file.arrayBuffer()),
-        )
-        for (const [index, file] of selectedFiles.entries()) {
+        for (const file of selectedFiles) {
+          let buffer: ArrayBuffer
+          try {
+            buffer = await file.arrayBuffer()
+          } catch (error) {
+            // File objects outlive the picker here, and the browser rejects
+            // the read if the file on disk changed or vanished in between.
+            console.error(error)
+            showError(
+              `Could not read "${file.name}". It may have moved or changed since it was selected - remove it and add it again`,
+            )
+            return
+          }
           entries.push({
             type: 'file',
             name: file.name,
-            data: new Uint8Array(fileBuffers[index]),
+            data: new Uint8Array(buffer),
           })
         }
 

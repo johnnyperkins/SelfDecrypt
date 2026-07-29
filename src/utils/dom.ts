@@ -168,14 +168,3 @@ export const createFileListItem = (
   item.append(nameSpan, sizeSpan, button)
   return item
 }
-
-export type ButtonLoadingTexts = { idle: string; loading: string }
-
-export const setButtonLoading = (
-  button: HTMLButtonElement,
-  loading: boolean,
-  texts: ButtonLoadingTexts,
-): void => {
-  button.textContent = loading ? texts.loading : texts.idle
-  button.disabled = loading
-}

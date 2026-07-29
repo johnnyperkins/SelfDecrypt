@@ -7,7 +7,6 @@ import {
   getRequiredElement,
   initiateDownload,
   releaseDownloadLink,
-  setButtonLoading,
   showError,
 } from './dom'
 
@@ -141,24 +140,6 @@ describe('DOM Utils', () => {
 
     it('throws a clear error when the element is missing', () => {
       expect(() => getRequiredElement('nope')).toThrow('Missing element #nope')
-    })
-  })
-
-  describe('setButtonLoading', () => {
-    const texts = { idle: 'Encrypt File', loading: 'Encrypting...' }
-
-    it('sets the button text and enables/disables the button', () => {
-      document.body.innerHTML =
-        '<button id="encryptButton">Encrypt File</button>'
-      const button = getRequiredElement<HTMLButtonElement>('encryptButton')
-
-      setButtonLoading(button, true, texts)
-      expect(button.textContent).toBe(texts.loading)
-      expect(button.disabled).toBe(true)
-
-      setButtonLoading(button, false, texts)
-      expect(button.textContent).toBe(texts.idle)
-      expect(button.disabled).toBe(false)
     })
   })
 
