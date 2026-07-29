@@ -1,6 +1,7 @@
 import { getSelfHtml, getSelfHtmlOrShowError } from './selfHtml'
 import decryptTemplate from './templates/decryptTemplate.html?raw'
 import encryptTemplate from './templates/encryptTemplate.html?raw'
+import { renderTemplate } from './templates/render'
 import { createDecryptHandler } from './ui/decryptUiHandler'
 import { createEncryptHandler } from './ui/encryptUiHandler'
 import { bindPasswordStrengthHint } from './ui/passwordStrengthHint'
@@ -39,7 +40,7 @@ export const boot = (
   snapshot: string,
 ): void => {
   const showDecryptUi = (payload: Payload): void => {
-    getRequiredElement('app').innerHTML = decryptTemplate
+    getRequiredElement('app').innerHTML = renderTemplate(decryptTemplate)
 
     const {
       decryptPasswordInput,
@@ -74,7 +75,7 @@ export const boot = (
   }
 
   const showEncryptUi = (): void => {
-    getRequiredElement('app').innerHTML = encryptTemplate
+    getRequiredElement('app').innerHTML = renderTemplate(encryptTemplate)
 
     const {
       fileInput,
