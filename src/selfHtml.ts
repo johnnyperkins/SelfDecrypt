@@ -1,15 +1,17 @@
+import { sanitizeSnapshot } from './snapshot'
 import { showError } from './utils/dom'
 
 // Returns a fully self-contained copy of this app's HTML.
 //
-// In the production single-file build the live snapshot is already inlined, so
-// it is returned as-is. Under `npm run dev` the page still references external
-// scripts, so we fall back to the dev-only `/__self.html` middleware, which
-// runs the production build in-process and returns the inlined result. Vite
-// strips the fetch branch from production bundles.
+// In the production single-file build the live snapshot is already inlined;
+// it is sanitized (extension-injected DOM stripped, see sanitizeSnapshot) and
+// returned. Under `npm run dev` the page still references external scripts,
+// so we fall back to the dev-only `/__self.html` middleware, which runs the
+// production build in-process and returns the inlined result. Vite strips the
+// fetch branch from production bundles.
 export const getSelfHtml = async (snapshot: string): Promise<string> => {
   if (!import.meta.env.DEV) {
-    return snapshot
+    return sanitizeSnapshot(snapshot)
   }
 
   const res = await fetch('/__self.html')

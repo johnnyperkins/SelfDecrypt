@@ -11,11 +11,21 @@ afterEach(() => {
 })
 
 describe('getSelfHtml', () => {
-  it('returns the snapshot as-is in production', async () => {
+  it('sanitizes the inlined snapshot in production without fetching', async () => {
     vi.stubEnv('DEV', false)
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    await expect(getSelfHtml(SNAPSHOT)).resolves.toBe(SNAPSHOT)
+    const marked = `<!DOCTYPE html>
+<html data-sd><head data-sd><script data-sd type="module">app()</script><style class="darkreader">html{}</style></head><body data-sd></body></html>`
+
+    const html = await getSelfHtml(marked)
+    expect(html).not.toContain('darkreader')
+    expect(html).toContain('app()')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unmarked snapshot in production instead of cloning it', async () => {
+    vi.stubEnv('DEV', false)
+    await expect(getSelfHtml(SNAPSHOT)).rejects.toThrow(/no data-sd markers/i)
   })
 
   it('fetches /__self.html from the dev middleware in dev', async () => {

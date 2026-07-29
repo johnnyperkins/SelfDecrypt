@@ -41,13 +41,43 @@ function cspPlugin() {
   }
 }
 
+// Stamps every element of the artifact HTML with the data-sd marker that
+// sanitizeSnapshot (src/snapshot.ts) uses to tell app-owned markup from
+// nodes a browser extension injected before capture - without the stamp,
+// extension content would ship inside every generated vault.
+//
+// This must see the HTML BEFORE viteSingleFile inlines the bundle: hooks here
+// run during Vite's own HTML processing, while the inlining happens in the
+// post-enforced generateBundle that follows, so at this point the document is
+// a handful of asset references with no inline script whose contents a regex
+// could mangle. viteSingleFile's replaceScript/replaceCss keep the attributes
+// of the tags they inline, which carries the stamp onto the final
+// <script>/<style>.
+/** @returns {import('vite').Plugin} */
+function snapshotMarkerPlugin() {
+  return {
+    name: 'snapshot-markers',
+    apply: 'build',
+    transformIndexHtml: {
+      // 'post' so the CSP meta (injected by cspPlugin above) is stamped too.
+      order: 'post',
+      handler: (html) =>
+        html.replace(/<([a-zA-Z][a-zA-Z0-9-]*)/g, '<$1 data-sd'),
+    },
+  }
+}
+
 // Everything that shapes the artifact. The dev server's in-process clone build
 // runs with `configFile: false`, so it inherits nothing from the export below
 // and must reference these instead. Anything added to only one of the two
 // would silently make dev-generated clones differ from `vite build` output -
 // and the e2e suite exercises the dev ones, so the difference would ship
 // untested.
-const artifactPlugins = () => [viteSingleFile(), cspPlugin()]
+const artifactPlugins = () => [
+  viteSingleFile(),
+  cspPlugin(),
+  snapshotMarkerPlugin(),
+]
 
 /** @type {import('vite').BuildOptions} */
 const artifactBuild = {
@@ -133,9 +163,16 @@ function selfHtmlDevPlugin() {
       server.middlewares.use('/__self.html', async (_req, res) => {
         try {
           if (cache === null) {
-            cache = buildSelfHtml(root)
-            cache.catch(() => {
-              cache = null // let the next request retry after a failed build
+            const pending = buildSelfHtml(root)
+            cache = pending
+            pending.catch(() => {
+              // Let the next request retry after a failed build - but only if
+              // this build is still the cached one. A watcher event may have
+              // invalidated it and a newer build already taken its place;
+              // nulling unconditionally would discard that one too.
+              if (cache === pending) {
+                cache = null
+              }
             })
           }
           const html = await cache
