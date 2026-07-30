@@ -4,7 +4,10 @@
 
   <div class="form">
     <label class="visually-hidden" for="fileInput">Files to encrypt</label>
-    <input type="file" id="fileInput" multiple>
+    <div class="dropzone" id="dropzone">
+      <p class="dropzone-hint" aria-hidden="true"><span class="dropzone-glyph">[+]</span> drop files here or click to browse</p>
+      <input type="file" id="fileInput" multiple>
+    </div>
     <ul id="selectedFilesList" class="file-list" hidden></ul>
     <label class="visually-hidden" for="textInput">Text note</label>
     <!-- Assist features phone home: enhanced spellcheck sends field contents
@@ -12,10 +15,13 @@
          promise two lines up before anything is encrypted. -->
     <textarea id="textInput" placeholder="Optional text note" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
     <label class="visually-hidden" for="passwordInput">Password</label>
-    <!-- new-password keeps password managers from offering to save the vault
-         passphrase against the hosting origin or autofilling site credentials
-         into it. -->
-    <input type="password" id="passwordInput" placeholder="Password" autocomplete="new-password" aria-describedby="passwordStrength">
+    <div class="password-wrap">
+      <!-- new-password keeps password managers from offering to save the vault
+           passphrase against the hosting origin or autofilling site credentials
+           into it. -->
+      <input type="password" id="passwordInput" placeholder="Password" autocomplete="new-password" aria-describedby="passwordStrength">
+      <button type="button" id="passwordToggle" class="peek-button" aria-label="Show passphrase">[show]</button>
+    </div>
     <p id="passwordStrength" class="password-strength" aria-live="polite" hidden></p>
     <button id="encryptButton">Encrypt</button>
   </div>

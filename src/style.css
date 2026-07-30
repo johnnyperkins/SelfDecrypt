@@ -5,6 +5,7 @@
   --accent: #00ff9c;
   --accent-dim: color-mix(in srgb, var(--accent) 35%, transparent);
   --accent-faint: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-ghost: color-mix(in srgb, var(--accent) 6%, transparent);
   --accent-contrast: #021204;
   --bg-inset: rgba(0, 0, 0, 0.3);
   --danger: #ff3860;
@@ -23,6 +24,9 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-dim) transparent;
 }
 
 body {
@@ -41,7 +45,7 @@ body {
     ),
     radial-gradient(
       ellipse at 50% 0%,
-      color-mix(in srgb, var(--accent) 6%, transparent),
+      var(--accent-ghost),
       transparent 60%
     ),
     linear-gradient(
@@ -54,6 +58,45 @@ body {
       transparent 1px
     );
   background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+/* CRT glass: a fixed vignette over everything, plus a faint refresh band that
+   drifts down the screen. Decorative only - pointer-events off, and the band
+   parks off-screen when motion is reduced. The band animates on transform so
+   the sweep stays on the compositor instead of repainting the viewport. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    transparent 55%,
+    rgba(0, 0, 0, 0.5) 130%
+  );
+}
+
+/* z-index -1 slots the band between the page background and the card: it
+   drifts across the backdrop, never over the UI. */
+body::before {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: -30%;
+  height: 30%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--accent-ghost) 50%, transparent);
+}
+
+/* Element is 30vh tall and starts fully above the viewport, so clearing the
+   bottom edge takes (100vh + 30vh) / 30vh = 433% of its own height. */
+@keyframes crt-sweep {
+  to {
+    transform: translateY(433%);
+  }
 }
 
 .card {
@@ -77,7 +120,6 @@ body {
     0 0 24px color-mix(in srgb, var(--accent) 8%, transparent),
     0 0 2px var(--accent-dim),
     inset 0 0 40px color-mix(in srgb, var(--accent) 3%, transparent);
-  animation: card-in 0.35s ease-out;
 }
 
 @keyframes card-in {
@@ -87,15 +129,68 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* Terminal boot: card children print in one after another, like output. */
+@keyframes print-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body::before {
+    animation: crt-sweep 12s linear infinite;
+  }
+
   .card {
-    animation: none;
+    animation: card-in 0.35s ease-out;
+  }
+
+  .card > * {
+    animation: print-in 0.3s ease-out backwards;
+  }
+
+  .card > :nth-child(2) {
+    animation-delay: 0.07s;
+  }
+
+  .card > :nth-child(3) {
+    animation-delay: 0.14s;
+  }
+
+  .card > :nth-child(n + 4) {
+    animation-delay: 0.21s;
+  }
+
+  /* .card > .error / .card > .status rather than bare classes: these appear
+     long after mount, and only a selector that out-ranks the nth-child stagger
+     delays above (equal specificity, later in source) resets the whole
+     animation shorthand - delay included - back to an immediate start. A bare
+     class would lose animation-delay to the stagger and, being a shorthand,
+     silently reset fill-mode to none: the message would flash fully visible
+     during the inherited delay, jump to opacity 0, then fade in. */
+  .card > .error {
+    animation: shake 0.25s ease-in-out;
+  }
+
+  .card > .status,
+  .file-list li,
+  .results > * {
+    animation: print-in 0.25s ease-out backwards;
+  }
+
+  .download-button {
+    animation: ready-pulse 2.2s ease-in-out infinite;
+  }
+
+  button:disabled {
+    animation: working 0.8s linear infinite;
   }
 }
 
 /* Terminal title bar */
 .card::before {
-  content: 'root@selfdecrypt:~$';
+  content: 'vault@localhost:~$';
   position: absolute;
   top: 0;
   left: 0;
@@ -106,16 +201,16 @@ body {
   color: var(--accent);
   letter-spacing: 0.08em;
   border-bottom: 1px solid var(--accent-dim);
-  background: var(--accent-faint);
+  background: linear-gradient(var(--accent-faint), var(--accent-ghost));
   border-radius: 6px 6px 0 0;
 }
 
 .card-encrypt::before {
-  content: 'root@selfdecrypt:~$ ./encrypt';
+  content: 'vault@localhost:~$ ./encrypt';
 }
 
 .card-decrypt::before {
-  content: 'root@selfdecrypt:~$ ./decrypt';
+  content: 'vault@localhost:~$ ./decrypt';
 }
 
 ::selection {
@@ -148,7 +243,14 @@ h1::after {
 }
 
 .subtitle strong {
+  display: inline-block;
   overflow-wrap: break-word;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--accent-dim);
+  border-radius: 3px;
+  background: var(--accent-faint);
   color: var(--accent);
   font-weight: 600;
 }
@@ -168,29 +270,72 @@ textarea {
   color: var(--fg);
   font-family: inherit;
   caret-color: var(--accent);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-input[type='file'] {
-  padding: 0.5rem;
-  border-style: dashed;
+/* The zone is the input: the native control stretches invisibly across the
+   whole box, so click, keyboard, and picker behavior stay fully native. */
+.dropzone {
+  position: relative;
+  border: 1px dashed var(--accent-dim);
+  border-radius: 4px;
+  background: var(--bg-inset);
+  transition: border-color 0.15s ease, background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.dropzone input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dropzone-hint {
+  margin: 0;
+  padding: 1.05rem 0.75rem;
   font-size: 0.85rem;
-  cursor: pointer;
+  color: color-mix(in srgb, var(--fg) 55%, transparent);
+  transition: color 0.15s ease;
 }
 
-input[type='file']::file-selector-button {
-  margin-right: 0.75rem;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--accent-dim);
-  border-radius: 3px;
-  background: transparent;
+.dropzone-glyph {
   color: var(--accent);
-  font-family: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
 }
 
-input[type='file']::file-selector-button:hover {
+.dropzone:hover,
+.dropzone:focus-within,
+.dropzone.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-ghost);
+}
+
+.dropzone:hover .dropzone-hint,
+.dropzone:focus-within .dropzone-hint,
+.dropzone.drag-over .dropzone-hint {
+  color: var(--fg);
+}
+
+.dropzone:focus-within,
+.dropzone.drag-over {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 12px var(--accent-dim);
+}
+
+.dropzone.drag-over {
   background: var(--accent-faint);
+}
+
+.password-wrap {
+  position: relative;
+  display: flex;
+}
+
+.password-wrap input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 4rem;
 }
 
 input[type='password'] {
@@ -202,6 +347,34 @@ input[type='password']::placeholder,
 textarea::placeholder {
   color: color-mix(in srgb, var(--fg) 35%, transparent);
   letter-spacing: normal;
+}
+
+/* Overrides the terminal button chrome: this one reads as an inline control
+   living inside the field, not a command. */
+.peek-button {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.1rem 0.3rem;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  text-shadow: none;
+  opacity: 0.6;
+}
+
+.peek-button:hover:not(:disabled) {
+  background: var(--accent-faint);
+  color: var(--accent);
+  text-shadow: none;
+  box-shadow: none;
+  opacity: 1;
 }
 
 input:focus-visible,
@@ -217,6 +390,8 @@ button:focus-visible,
 button,
 .download-button {
   display: inline-block;
+  position: relative;
+  overflow: hidden;
   padding: 0.6rem 1rem;
   border: 1px solid var(--accent);
   border-radius: 4px;
@@ -230,7 +405,7 @@ button,
   color: var(--accent);
   text-decoration: none;
   text-shadow: 0 0 6px var(--accent-dim);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 button:hover:not(:disabled),
@@ -241,14 +416,59 @@ button:hover:not(:disabled),
   box-shadow: 0 0 18px var(--accent-dim);
 }
 
+/* Press effect. The peek button is excluded: replacing its centering
+   translateY(-50%) mid-press moves it out from under the pointer, and the
+   click lands on the input instead. */
+button:active:not(:disabled):not(.peek-button),
+.download-button:active {
+  transform: translateY(1px);
+}
+
+/* Loading: withButtonLoading disables the button for the duration, so
+   disabled-while-visible means "working". Barber-pole stripes make the wait
+   read as activity rather than a dead control. */
 button:disabled {
-  opacity: 0.4;
-  cursor: default;
+  opacity: 0.7;
+  cursor: progress;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    var(--accent-ghost) 6px 12px
+  );
+}
+
+@keyframes working {
+  to {
+    background-position: 17px 0;
+  }
+}
+
+/* The one element that should out-shine everything else on the page. */
+.download-button {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  text-shadow: none;
+}
+
+.download-button:hover {
+  box-shadow: 0 0 26px var(--accent-dim);
+}
+
+@keyframes ready-pulse {
+  50% {
+    box-shadow: 0 0 22px var(--accent-dim), 0 0 3px var(--accent);
+  }
 }
 
 textarea {
   font-size: 0.9rem;
   resize: vertical;
+}
+
+textarea,
+.results pre {
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-dim) transparent;
 }
 
 .file-list {
@@ -270,6 +490,12 @@ textarea {
   border: 1px solid var(--accent-faint);
   border-radius: 3px;
   background: var(--bg-inset);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.file-list li:hover {
+  border-color: var(--accent-dim);
+  background: var(--accent-ghost);
 }
 
 .file-list li::before {
@@ -301,7 +527,7 @@ textarea {
 }
 
 .results pre {
-  margin: 0;
+  margin: 0 0 0.5rem;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--accent-dim);
   border-left: 3px solid var(--accent);
@@ -343,6 +569,15 @@ textarea {
   content: '[!] ';
 }
 
+@keyframes shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
 .status {
   margin: 0;
   color: var(--accent);
@@ -361,6 +596,9 @@ textarea {
   opacity: 0.85;
 }
 
+/* Fallback for engines without the `content: "..." / "alt"` syntax; the
+   per-level rules below replace the word with a filled-block meter and empty
+   alt text so screen readers hear only the message. */
 .password-strength::before {
   content: '[' attr(data-level) '] ';
   opacity: 0.7;
@@ -370,12 +608,24 @@ textarea {
   color: var(--danger);
 }
 
+.password-strength[data-level='weak']::before {
+  content: '[\25AE\25AF\25AF] ' / '';
+}
+
 .password-strength[data-level='fair'] {
   color: var(--warning);
 }
 
+.password-strength[data-level='fair']::before {
+  content: '[\25AE\25AE\25AF] ' / '';
+}
+
 .password-strength[data-level='strong'] {
   color: var(--accent);
+}
+
+.password-strength[data-level='strong']::before {
+  content: '[\25AE\25AE\25AE] ' / '';
 }
 
 /* Collapse when every link is hidden */
@@ -398,11 +648,14 @@ textarea {
   color: var(--accent);
   opacity: 0.55;
   text-decoration: none;
+  border-bottom: 1px dashed transparent;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
 }
 
 .app-footer a:hover {
   opacity: 1;
   text-shadow: 0 0 8px var(--accent-dim);
+  border-bottom-color: var(--accent-dim);
 }
 
 .repo-link {
@@ -446,10 +699,6 @@ textarea {
   button,
   .download-button {
     font-size: 1rem;
-  }
-
-  input[type='file'] {
-    font-size: 0.85rem;
   }
 
   .download-button {

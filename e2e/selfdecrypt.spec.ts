@@ -254,6 +254,50 @@ test('a hostile entry name cannot disguise what the download is', async ({
   expect(await downloadedBytes(download)).toEqual(disguised.buffer)
 })
 
+test('files dropped on the dropzone enter the vault like picked ones', async ({
+  page,
+}) => {
+  await page.goto('/')
+
+  // A synthetic Event with a real DataTransfer rather than page.setInputFiles:
+  // setInputFiles assigns input.files directly over CDP and never exercises
+  // the drop path this test exists to cover.
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(
+      new File(['dropped contents'], 'dropped.txt', { type: 'text/plain' }),
+    )
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer })
+    const zone = document.getElementById('dropzone')
+    if (!zone) {
+      throw new Error('missing dropzone')
+    }
+    zone.dispatchEvent(drop)
+  })
+
+  const items = page.locator('#selectedFilesList li')
+  await expect(items).toHaveCount(1)
+  await expect(items.first()).toContainText('dropped.txt')
+})
+
+test('the peek button reveals and re-hides the passphrase', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.fill('#passwordInput', PASSWORD)
+
+  const field = page.locator('#passwordInput')
+  await expect(field).toHaveAttribute('type', 'password')
+
+  await page.click('#passwordToggle')
+  await expect(field).toHaveAttribute('type', 'text')
+  await expect(field).toHaveValue(PASSWORD)
+
+  await page.click('#passwordToggle')
+  await expect(field).toHaveAttribute('type', 'password')
+})
+
 test('every control has an accessible name', async ({ page }) => {
   await page.goto('/')
 

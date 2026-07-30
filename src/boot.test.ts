@@ -96,6 +96,35 @@ describe('boot', () => {
     expect(queryId('decryptVaultInfo')?.textContent).toMatch(/encrypted vault/i)
   })
 
+  it('wires the dropzone: a drop on the rendered zone lands in the file list', () => {
+    boot({ kind: 'none' }, SNAPSHOT)
+
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(drop, 'dataTransfer', {
+      value: {
+        files: [new File(['x'], 'dropped.txt')],
+        types: ['Files'],
+        dropEffect: '',
+      },
+    })
+    queryId('dropzone')!.dispatchEvent(drop)
+
+    const list = queryId<HTMLUListElement>('selectedFilesList')!
+    expect(list.hidden).toBe(false)
+    expect(list.textContent).toContain('dropped.txt')
+  })
+
+  it('wires the peek toggle to its own field in both modes', () => {
+    boot({ kind: 'present', payload }, SNAPSHOT)
+
+    queryId<HTMLButtonElement>('decryptPasswordToggle')!.click()
+    expect(queryId<HTMLInputElement>('decryptPassword')!.type).toBe('text')
+
+    queryId<HTMLAnchorElement>('switchToEncrypt')!.click()
+    queryId<HTMLButtonElement>('passwordToggle')!.click()
+    expect(queryId<HTMLInputElement>('passwordInput')!.type).toBe('text')
+  })
+
   it('ignores Enter on the password field while a run is already in flight', async () => {
     // Each scrypt run costs ~256 MB, so a held Enter key must not stack them.
     decryptBytesMock.mockImplementation(

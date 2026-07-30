@@ -4,10 +4,13 @@
 
   <div class="form">
     <label class="visually-hidden" for="decryptPassword">Password</label>
-    <!-- new-password keeps password managers from offering to save the vault
-         passphrase against the hosting origin or autofilling site credentials
-         into it. -->
-    <input type="password" id="decryptPassword" placeholder="Password" autocomplete="new-password">
+    <div class="password-wrap">
+      <!-- new-password keeps password managers from offering to save the vault
+           passphrase against the hosting origin or autofilling site credentials
+           into it. -->
+      <input type="password" id="decryptPassword" placeholder="Password" autocomplete="new-password">
+      <button type="button" id="decryptPasswordToggle" class="peek-button" aria-label="Show passphrase">[show]</button>
+    </div>
     <button id="decryptButton">Decrypt</button>
   </div>
 

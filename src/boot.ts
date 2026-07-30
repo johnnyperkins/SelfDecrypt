@@ -3,8 +3,10 @@ import decryptTemplate from './templates/decryptTemplate.html?raw'
 import encryptTemplate from './templates/encryptTemplate.html?raw'
 import { renderTemplate } from './templates/render'
 import { createDecryptHandler } from './ui/decryptUiHandler'
+import { bindDropzone, guardPageDrops } from './ui/dropzone'
 import { createEncryptHandler } from './ui/encryptUiHandler'
 import { bindPasswordStrengthHint } from './ui/passwordStrengthHint'
+import { bindPasswordToggle } from './ui/passwordToggle'
 import {
   formatFileSize,
   getDecryptPageElements,
@@ -39,6 +41,9 @@ export const boot = (
   payloadResult: PayloadReadResult,
   snapshot: string,
 ): void => {
+  // Once per page load, not per mode swap - these are document-level.
+  guardPageDrops()
+
   const showDecryptUi = (payload: Payload): void => {
     getRequiredElement('app').innerHTML = renderTemplate(decryptTemplate)
 
@@ -62,6 +67,10 @@ export const boot = (
 
     decryptButton.addEventListener('click', handleDecrypt)
     submitOnEnter(decryptPasswordInput, decryptButton)
+    bindPasswordToggle(
+      decryptPasswordInput,
+      getRequiredElement<HTMLButtonElement>('decryptPasswordToggle'),
+    )
 
     getRequiredElement<HTMLAnchorElement>('switchToEncrypt').addEventListener(
       'click',
@@ -102,7 +111,12 @@ export const boot = (
     submitOnEnter(passwordInput, encryptButton)
 
     fileInput.addEventListener('change', handleFilesSelected)
+    bindDropzone(getRequiredElement('dropzone'), fileInput)
     bindPasswordStrengthHint(passwordInput)
+    bindPasswordToggle(
+      passwordInput,
+      getRequiredElement<HTMLButtonElement>('passwordToggle'),
+    )
 
     // Both footer links only make sense in a generated file: "back to decrypt"
     // needs a payload to return to, and an empty copy of a document that is
