@@ -13,6 +13,10 @@
 
 # SelfDecrypt
 
+[![CI](https://github.com/johnnyperkins/SelfDecrypt/actions/workflows/deploy.yml/badge.svg)](https://github.com/johnnyperkins/SelfDecrypt/actions/workflows/deploy.yml)
+[![Latest release](https://img.shields.io/github/v/release/johnnyperkins/SelfDecrypt)](https://github.com/johnnyperkins/SelfDecrypt/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Turn files and text notes into a password-protected, self-decrypting HTML file.** Add one or
 more files, an optional text note, or both, enter a password, get a single `SelfDecrypt.html` that
 carries both the ciphertext and the decryption app. Email it, Slack it, put it on a USB stick. The
@@ -66,7 +70,7 @@ can still get to them from any borrowed browser with nothing but your password.
 3. Download the generated `SelfDecrypt.html`.
 4. Send that file to your recipient, and share the password through a separate channel.
 5. The recipient opens `SelfDecrypt.html` in any browser, enters the password, and gets the
-   note and files back. A vault holding a single file downloads it immediately.
+   note and files back.
 
 Prefer the command line? The embedded ciphertext is a standard age file: pull the base64 payload
 out of the HTML and feed it to [`age --decrypt`](https://github.com/FiloSottile/age). The
@@ -82,6 +86,15 @@ Do pick a real password, though. Anyone who receives the file can guess against 
 long as they like, so the password is the whole of your security once it leaves you - scrypt only
 makes each guess expensive. A few unrelated words beat a short clever one.
 
+**What if someone tampers with the HTML file itself?**
+Then all bets are off. Someone who can modify the file before it reaches you can strip the CSP
+and add code that steals the password as you type it. No browser-based tool escapes this, so
+treat the file like an executable: only open a copy that came from someone you trust. If you
+want more certainty, the sender can share the file's checksum (`sha256sum SelfDecrypt.html`)
+alongside the password. Tampering with just the ciphertext, on the other hand, gets an attacker
+nowhere: decryption is authenticated, so a modified payload fails outright instead of quietly
+decrypting into something else.
+
 **Does it work offline?**
 Completely, in either direction. You do not have to take that on faith: open the file in a text
 editor and read the `Content-Security-Policy` in its `<head>`. `default-src 'none'` means the
@@ -95,6 +108,23 @@ document, so files up to a few hundred megabytes work. Your movie collection doe
 age is a scrutinized, standardized format maintained by professional cryptographers, its scrypt
 KDF is memory-hard (stronger against GPU cracking than PBKDF2), and your files stay recoverable
 with the independent `age` CLI forever.
+
+## How it compares
+
+This idea isn't new. [StatiCrypt](https://github.com/robinmoisson/staticrypt) and
+[PageCrypt](https://github.com/Greenheart/pagecrypt) password-protect a web page you wrote, and
+[portable-secret](https://github.com/mprimi/portable-secret) puts one secret into an HTML page.
+
+SelfDecrypt does two things differently:
+
+- **It uses age.** The others turn your password into a key with PBKDF2, because that's all
+  browsers have built in. age uses scrypt instead, which makes cracking the password much
+  harder. age is also a proper standard, maintained by the cryptographer who looks after Go's
+  crypto libraries and built on audited primitives, so your files aren't tied to this project's
+  code.
+- **The output is the app.** Every vault is a full copy of SelfDecrypt. Whoever you send it to
+  can decrypt your files, then use the same file to encrypt their own - no website needed,
+  ever. None of the others can do that.
 
 ## Development
 
