@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { decryptBytes, encryptBytes } from './encryptionService'
 
 describe('encryption service', () => {
+  // Failures log their cause by design; the expected ones would bury real
+  // output under stack traces.
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
   it('round-trips bytes through encrypt and decrypt', async () => {
     const content = 'plain text oh no!'
     const bytes = new TextEncoder().encode(content)

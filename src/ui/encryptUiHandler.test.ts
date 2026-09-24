@@ -6,7 +6,11 @@ import { capturePageState } from '../snapshot'
 import encryptTemplate from '../templates/encryptTemplate.html?raw'
 import { mountTemplate } from '../testing/mountTemplate'
 import { decodeContainer } from '../utils/container'
-import { getEncryptPageElements, getRequiredElement } from '../utils/dom'
+import {
+  getEncryptPageElements,
+  getRequiredElement,
+  showError,
+} from '../utils/dom'
 import { createEncryptHandler } from './encryptUiHandler'
 import { yieldToPaint } from './withButtonLoading'
 
@@ -65,6 +69,41 @@ describe('createEncryptHandler', () => {
     expect(error.hidden).toBe(false)
     expect(error.textContent).toMatch(/at least one file or a text note/i)
     expect(encryptBytesMock).not.toHaveBeenCalled()
+  })
+
+  it('dismisses an attempt error once the form is edited', async () => {
+    const { elements, handleEncrypt, handleFilesSelected, handleFormEdited } =
+      buildHandler()
+    elements.passwordInput.value = 'pw'
+    await handleEncrypt()
+
+    const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
+    expect(error.hidden).toBe(false)
+
+    pickFiles(elements, handleFilesSelected, [new File(['x'], 'a.txt')])
+    expect(error.hidden).toBe(true)
+
+    // Removing a file is an edit too.
+    elements.passwordInput.value = ''
+    await handleEncrypt()
+    expect(error.hidden).toBe(false)
+    elements.selectedFilesList.querySelector('button')!.click()
+    expect(error.hidden).toBe(true)
+
+    await handleEncrypt()
+    expect(error.hidden).toBe(false)
+    handleFormEdited()
+    expect(error.hidden).toBe(true)
+  })
+
+  it('leaves an error it did not raise alone when the form is edited', () => {
+    const { elements, handleFilesSelected, handleFormEdited } = buildHandler()
+    showError('Embedded payload corrupted')
+
+    handleFormEdited()
+    pickFiles(elements, handleFilesSelected, [new File(['x'], 'a.txt')])
+
+    expect(getRequiredElement('errorMessage').hidden).toBe(false)
   })
 
   it('shows an inline error when no password is entered', async () => {
@@ -211,6 +250,7 @@ describe('createEncryptHandler', () => {
       value: new Uint8Array([1, 2, 3]),
     })
     const getSelfHtml = vi.fn().mockRejectedValue(new Error('no dev server'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const { elements, handleEncrypt, handleFilesSelected } =
       buildHandler(getSelfHtml)
     pickFiles(elements, handleFilesSelected, [new File(['data'], 'secret.txt')])

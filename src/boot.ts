@@ -8,6 +8,7 @@ import { createEncryptHandler } from './ui/encryptUiHandler'
 import { bindPasswordStrengthHint } from './ui/passwordStrengthHint'
 import { bindPasswordToggle } from './ui/passwordToggle'
 import {
+  clearError,
   formatFileSize,
   getDecryptPageElements,
   getEncryptPageElements,
@@ -67,6 +68,9 @@ export const boot = (
 
     decryptButton.addEventListener('click', handleDecrypt)
     submitOnEnter(decryptPasswordInput, decryptButton)
+    // Decrypt mode never shows a boot-time error, so any error on screen is
+    // the last attempt's, and a retyped password makes it stale.
+    decryptPasswordInput.addEventListener('input', clearError)
     bindPasswordToggle(
       decryptPasswordInput,
       getRequiredElement<HTMLButtonElement>('decryptPasswordToggle'),
@@ -96,19 +100,22 @@ export const boot = (
       downloadLink,
     } = getEncryptPageElements()
 
-    const { handleEncrypt, handleFilesSelected } = createEncryptHandler({
-      fileInput,
-      textInput,
-      passwordInput,
-      selectedFilesList,
-      downloadLinkContainer,
-      downloadLink,
-      encryptButton,
-      getSelfHtml: () => getSelfHtml(snapshot),
-    })
+    const { handleEncrypt, handleFilesSelected, handleFormEdited } =
+      createEncryptHandler({
+        fileInput,
+        textInput,
+        passwordInput,
+        selectedFilesList,
+        downloadLinkContainer,
+        downloadLink,
+        encryptButton,
+        getSelfHtml: () => getSelfHtml(snapshot),
+      })
 
     encryptButton.addEventListener('click', handleEncrypt)
     submitOnEnter(passwordInput, encryptButton)
+    textInput.addEventListener('input', handleFormEdited)
+    passwordInput.addEventListener('input', handleFormEdited)
 
     fileInput.addEventListener('change', handleFilesSelected)
     bindDropzone(getRequiredElement('dropzone'), fileInput)

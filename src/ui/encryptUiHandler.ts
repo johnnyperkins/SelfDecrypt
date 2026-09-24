@@ -4,6 +4,7 @@ import { insertPayloadIntoSnapshot } from '../snapshot'
 import type { ContainerEntry } from '../utils/container'
 import { encodeContainer } from '../utils/container'
 import {
+  clearError,
   clearOutput,
   createDownloadLink,
   createFileListItem,
@@ -29,6 +30,7 @@ type EncryptHandlerOptions = {
 export type EncryptHandler = {
   handleFilesSelected: () => void
   handleEncrypt: () => Promise<void>
+  handleFormEdited: () => void
 }
 
 export const createEncryptHandler = ({
@@ -45,6 +47,20 @@ export const createEncryptHandler = ({
   // pick so selecting the same file twice still fires a change event.
   const selectedFiles: File[] = []
 
+  // An error from the last attempt describes a form that no longer exists
+  // once the user has changed it - "add at least one file" sitting under a
+  // freshly added file reads as if the add did not take. Only an attempt's
+  // error is dismissed this way: one boot showed on load (a corrupt payload)
+  // is about the file, not the form, and must outlive any typing.
+  let attemptErrorShowing = false
+
+  const handleFormEdited = (): void => {
+    if (attemptErrorShowing) {
+      attemptErrorShowing = false
+      clearError()
+    }
+  }
+
   const renderFileList = (): void => {
     selectedFilesList.innerHTML = ''
     selectedFilesList.hidden = selectedFiles.length === 0
@@ -55,6 +71,7 @@ export const createEncryptHandler = ({
         onClick: () => {
           selectedFiles.splice(selectedFiles.indexOf(file), 1)
           renderFileList()
+          handleFormEdited()
         },
       })
       selectedFilesList.appendChild(item)
@@ -75,6 +92,7 @@ export const createEncryptHandler = ({
     }
     fileInput.value = ''
     renderFileList()
+    handleFormEdited()
   }
 
   const handleEncrypt = async (): Promise<void> => {
@@ -82,6 +100,7 @@ export const createEncryptHandler = ({
     // leaving it up next to a fresh error is how the wrong file gets sent.
     clearOutput(downloadLinkContainer)
     releaseDownloadLink(downloadLink)
+    attemptErrorShowing = true
 
     const text = textInput.value
     const hasText = text.trim() !== ''
@@ -179,5 +198,5 @@ export const createEncryptHandler = ({
     )
   }
 
-  return { handleFilesSelected, handleEncrypt }
+  return { handleFilesSelected, handleEncrypt, handleFormEdited }
 }

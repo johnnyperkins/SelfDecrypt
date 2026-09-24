@@ -29,6 +29,13 @@
   scrollbar-color: var(--accent-dim) transparent;
 }
 
+/* The UA's [hidden] rule loses to any author display value, so every
+   flex-laid-out element the app toggles (.file-list, .results) would stay in
+   the layout while "hidden" and still claim a gap in the card. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -305,6 +312,22 @@ textarea {
   color: var(--accent);
 }
 
+/* Touch screens get words for what they can actually do: nothing is dropped
+   and nothing is clicked on a phone. */
+.dropzone-hint-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .dropzone-hint-pointer {
+    display: none;
+  }
+
+  .dropzone-hint-touch {
+    display: inline;
+  }
+}
+
 .dropzone:hover,
 .dropzone:focus-within,
 .dropzone.drag-over {
@@ -369,12 +392,18 @@ textarea::placeholder {
   opacity: 0.6;
 }
 
-.peek-button:hover:not(:disabled) {
-  background: var(--accent-faint);
-  color: var(--accent);
-  text-shadow: none;
-  box-shadow: none;
-  opacity: 1;
+/* Hover styles are gated to devices that can hover: a touch browser sets
+   :hover on tap and leaves it there, so a tapped button would stay lit in
+   its hover state - reading as still pressed - until the next tap elsewhere.
+   The same gate wraps each hover rule below. */
+@media (hover: hover) {
+  .peek-button:hover:not(:disabled) {
+    background: var(--accent-faint);
+    color: var(--accent);
+    text-shadow: none;
+    box-shadow: none;
+    opacity: 1;
+  }
 }
 
 input:focus-visible,
@@ -408,12 +437,14 @@ button,
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-button:hover:not(:disabled),
-.download-button:hover {
-  background: var(--accent);
-  color: var(--accent-contrast);
-  text-shadow: none;
-  box-shadow: 0 0 18px var(--accent-dim);
+@media (hover: hover) {
+  button:hover:not(:disabled),
+  .download-button:hover {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    text-shadow: none;
+    box-shadow: 0 0 18px var(--accent-dim);
+  }
 }
 
 /* Press effect. The peek button is excluded: replacing its centering
@@ -450,8 +481,10 @@ button:disabled {
   text-shadow: none;
 }
 
-.download-button:hover {
-  box-shadow: 0 0 26px var(--accent-dim);
+@media (hover: hover) {
+  .download-button:hover {
+    box-shadow: 0 0 26px var(--accent-dim);
+  }
 }
 
 @keyframes ready-pulse {
@@ -493,9 +526,11 @@ textarea,
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.file-list li:hover {
-  border-color: var(--accent-dim);
-  background: var(--accent-ghost);
+@media (hover: hover) {
+  .file-list li:hover {
+    border-color: var(--accent-dim);
+    background: var(--accent-ghost);
+  }
 }
 
 .file-list li::before {
@@ -506,7 +541,10 @@ textarea,
 
 .file-list .file-name {
   flex: 1;
-  word-break: break-all;
+  min-width: 0;
+  /* Breaks at the name's own hyphens and dots first, and mid-word only when a
+     segment is wider than the row. */
+  overflow-wrap: anywhere;
 }
 
 .file-list .file-size {

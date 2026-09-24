@@ -71,7 +71,7 @@ describe('sanitizeSnapshot', () => {
     body?: string
     htmlAttrs?: string
   }) => `<!DOCTYPE html>
-<html data-sd lang="en"${extra.htmlAttrs ?? ''}><head data-sd><meta data-sd charset="UTF-8"><title data-sd>Self Decrypt</title><script data-sd type="module">app()</script>${extra.head ?? ''}</head><body data-sd><div data-sd id="app"></div>${extra.body ?? ''}</body></html>`
+<html data-sd lang="en"${extra.htmlAttrs ?? ''}><head data-sd><meta data-sd charset="UTF-8"><title data-sd>SelfDecrypt</title><script data-sd type="module">app()</script>${extra.head ?? ''}</head><body data-sd><div data-sd id="app"></div>${extra.body ?? ''}</body></html>`
 
   it('drops unmarked head and body nodes but keeps marked ones', () => {
     const clean = sanitizeSnapshot(
@@ -83,7 +83,7 @@ describe('sanitizeSnapshot', () => {
 
     expect(clean).not.toContain('darkreader')
     expect(clean).not.toContain('evil-banner')
-    expect(clean).toMatch(/<title[^>]*>Self Decrypt<\/title>/)
+    expect(clean).toMatch(/<title[^>]*>SelfDecrypt<\/title>/)
     expect(clean).toContain('app()')
     expect(clean).toContain('id="app"')
   })

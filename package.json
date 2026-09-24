@@ -2,6 +2,13 @@
   "name": "selfdecrypt",
   "private": true,
   "version": "0.0.0",
+  "description": "Turn files and text notes into a password-protected, self-decrypting HTML file",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnnyperkins/SelfDecrypt.git"
+  },
+  "homepage": "https://johnnyperkins.github.io/SelfDecrypt/",
   "type": "module",
   "scripts": {
     "dev": "vite",

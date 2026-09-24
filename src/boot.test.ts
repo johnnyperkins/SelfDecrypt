@@ -114,6 +114,36 @@ describe('boot', () => {
     expect(list.textContent).toContain('dropped.txt')
   })
 
+  it("clears a failed attempt's error as the user edits, in both modes", async () => {
+    boot({ kind: 'present', payload }, SNAPSHOT)
+    const typeInto = (id: string): void => {
+      queryId(id)!.dispatchEvent(new Event('input'))
+    }
+
+    queryId<HTMLButtonElement>('decryptButton')!.click()
+    await vi.waitFor(() => expect(queryId('errorMessage')?.hidden).toBe(false))
+    typeInto('decryptPassword')
+    expect(queryId('errorMessage')?.hidden).toBe(true)
+
+    queryId<HTMLAnchorElement>('switchToEncrypt')!.click()
+    for (const id of ['textInput', 'passwordInput']) {
+      queryId<HTMLButtonElement>('encryptButton')!.click()
+      await vi.waitFor(() =>
+        expect(queryId('errorMessage')?.hidden).toBe(false),
+      )
+      typeInto(id)
+      expect(queryId('errorMessage')?.hidden).toBe(true)
+    }
+  })
+
+  it('keeps the corrupt-payload error up while the user fills the form', () => {
+    boot({ kind: 'corrupt' }, SNAPSHOT)
+
+    queryId('passwordInput')!.dispatchEvent(new Event('input'))
+
+    expect(queryId('errorMessage')?.hidden).toBe(false)
+  })
+
   it('wires the peek toggle to its own field in both modes', () => {
     boot({ kind: 'present', payload }, SNAPSHOT)
 

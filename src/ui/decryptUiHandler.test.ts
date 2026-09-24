@@ -110,6 +110,28 @@ describe('createDecryptHandler', () => {
     expect(copyButton?.textContent).toMatch(/copy failed/i)
   })
 
+  it('returns the copy button to its idle label after the feedback', async () => {
+    resolveContainer([{ type: 'text', name: '', data: textBytes('note') }])
+    stubClipboard(vi.fn().mockResolvedValue(undefined))
+
+    const { decryptPasswordInput, decryptResults, handler } = buildHandler()
+    decryptPasswordInput.value = 'pw'
+    await handler()
+
+    vi.useFakeTimers()
+    try {
+      const copyButton = decryptResults.querySelector('button')!
+      copyButton.click()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(copyButton.textContent).toBe('Copied')
+
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(copyButton.textContent).toBe('Copy')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('renders a file list with per-file downloads for a multi-file vault', async () => {
     resolveContainer([
       { type: 'file', name: 'a.txt', data: textBytes('aa') },

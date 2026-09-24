@@ -23,6 +23,8 @@ type DecryptHandlerOptions = {
 const DECRYPTION_FAILED_MESSAGE =
   'Decryption failed. Incorrect password or corrupted file'
 
+const COPY_FEEDBACK_MS = 2000
+
 const renderTextEntry = (entry: ContainerEntry): HTMLElement => {
   const wrapper = document.createElement('div')
 
@@ -34,6 +36,7 @@ const renderTextEntry = (entry: ContainerEntry): HTMLElement => {
   copyButton.type = 'button'
   copyButton.className = 'small-button'
   copyButton.textContent = 'Copy'
+  let resetLabel: ReturnType<typeof setTimeout> | undefined
   copyButton.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(text)
@@ -43,6 +46,12 @@ const renderTextEntry = (entry: ContainerEntry): HTMLElement => {
       // The text stays visible and selectable, so just say so.
       copyButton.textContent = 'Copy failed - select manually'
     }
+    // Back to its idle label, so a second copy - after the clipboard has been
+    // overwritten elsewhere - does not look like it already happened.
+    clearTimeout(resetLabel)
+    resetLabel = setTimeout(() => {
+      copyButton.textContent = 'Copy'
+    }, COPY_FEEDBACK_MS)
   })
 
   wrapper.append(pre, copyButton)
