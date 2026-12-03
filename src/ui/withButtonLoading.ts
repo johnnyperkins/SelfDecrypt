@@ -48,7 +48,11 @@ export const withButtonLoading = async (
     // is an unhandled rejection: the button resets and the user is left
     // staring at a form that silently did nothing.
     console.error(error)
-    showError('Something went wrong. See console for details')
+    // A detached button means its UI was swapped away mid-run; the message
+    // would land on whichever form replaced it.
+    if (button.isConnected) {
+      showError('Something went wrong. See console for details')
+    }
   } finally {
     setButtonLoading(button, false, texts)
   }

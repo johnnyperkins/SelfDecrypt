@@ -10,20 +10,38 @@ const setup = () => {
   `
   const zone = document.getElementById('zone') as HTMLElement
   const fileInput = document.getElementById('fileInput') as HTMLInputElement
-  bindDropzone(zone, fileInput)
-  return { zone, fileInput }
+  const onFoldersRejected = vi.fn()
+  bindDropzone(zone, fileInput, onFoldersRejected)
+  return { zone, fileInput, onFoldersRejected }
 }
 
-// happy-dom has no DataTransfer constructor; the handlers only touch
-// `.files`, `.types`, and `.dropEffect`, so a stub suffices. A drag carrying
-// files advertises the 'Files' type even before drop exposes the files.
+// What a drop exposes per dragged thing: the entry API is the only part that
+// tells a folder from a file.
+const dropItem = (file: File, isDirectory = false) => ({
+  kind: 'file',
+  webkitGetAsEntry: () => ({ isDirectory, name: file.name }),
+  getAsFile: () => file,
+})
+
+// A stub rather than a real DataTransfer: the handlers only touch `.files`,
+// `.items`, `.types`, and `.dropEffect`, and a real one cannot be made to
+// carry a directory. A drag carrying files advertises the 'Files' type even
+// before drop exposes the files.
 const dragEvent = (
   type: string,
-  { files = [], kinds }: { files?: File[]; kinds?: string[] } = {},
+  {
+    files = [],
+    items,
+    kinds,
+  }: {
+    files?: File[]
+    items?: ReturnType<typeof dropItem>[]
+    kinds?: string[]
+  } = {},
 ): Event => {
   const event = new Event(type, { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'dataTransfer', {
-    value: { files, types: kinds ?? ['Files'], dropEffect: '' },
+    value: { files, items, types: kinds ?? ['Files'], dropEffect: '' },
   })
   return event
 }
@@ -54,6 +72,55 @@ describe('bindDropzone', () => {
 
     expect(changed).not.toHaveBeenCalled()
     expect(fileInput.files?.length ?? 0).toBe(0)
+  })
+
+  it('reports a dropped folder instead of passing it off as a file', () => {
+    const { zone, fileInput, onFoldersRejected } = setup()
+    const changed = vi.fn()
+    fileInput.addEventListener('change', changed)
+
+    const folder = new File([], 'photos')
+    zone.dispatchEvent(
+      dragEvent('drop', { files: [folder], items: [dropItem(folder, true)] }),
+    )
+
+    expect(onFoldersRejected).toHaveBeenCalledWith(['photos'])
+    expect(changed).not.toHaveBeenCalled()
+    expect(fileInput.files?.length ?? 0).toBe(0)
+  })
+
+  it('keeps the files from a drop that also carried a folder', () => {
+    const { zone, fileInput, onFoldersRejected } = setup()
+    const order: string[] = []
+    fileInput.addEventListener('change', () => order.push('change'))
+    onFoldersRejected.mockImplementation(() => order.push('rejected'))
+
+    const folder = new File([], 'photos')
+    const file = new File(['data'], 'notes.txt')
+    zone.dispatchEvent(
+      dragEvent('drop', {
+        files: [folder, file],
+        items: [dropItem(folder, true), dropItem(file)],
+      }),
+    )
+
+    expect(Array.from(fileInput.files ?? [])).toEqual([file])
+    expect(onFoldersRejected).toHaveBeenCalledWith(['photos'])
+    // The file add clears the form's current error; the folder error has to
+    // come after it to survive.
+    expect(order).toEqual(['change', 'rejected'])
+  })
+
+  it('passes a drop with no folders through untouched', () => {
+    const { zone, fileInput, onFoldersRejected } = setup()
+    const file = new File(['data'], 'notes.txt')
+
+    zone.dispatchEvent(
+      dragEvent('drop', { files: [file], items: [dropItem(file)] }),
+    )
+
+    expect(Array.from(fileInput.files ?? [])).toEqual([file])
+    expect(onFoldersRejected).not.toHaveBeenCalled()
   })
 
   it('highlights while a file drag is over the zone, across child crossings', () => {

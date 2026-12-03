@@ -60,9 +60,17 @@ export async function saveGeneratedVault(page: Page): Promise<string> {
   await page.click('#downloadLink')
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('SelfDecrypt.html')
+  return saveDownloadAs(download, 'SelfDecrypt.html')
+}
 
+// A download's own path is an extensionless temp name, and Chromium only
+// renders a file:// page as HTML when the path says .html.
+export async function saveDownloadAs(
+  download: Download,
+  filename: string,
+): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'selfdecrypt-e2e-'))
-  const savedPath = join(dir, 'SelfDecrypt.html')
+  const savedPath = join(dir, filename)
   await download.saveAs(savedPath)
   return savedPath
 }

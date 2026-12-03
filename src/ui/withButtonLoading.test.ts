@@ -70,6 +70,18 @@ describe('withButtonLoading', () => {
     expect(button().textContent).toBe(texts.idle)
   })
 
+  it('keeps the backstop error off the page when its button was swapped away', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const detached = button()
+
+    await withButtonLoading(detached, texts, async () => {
+      detached.remove()
+      throw new Error('unanticipated')
+    })
+
+    expect(getRequiredElement('errorMessage').hidden).toBe(true)
+  })
+
   it('re-enables the button after a successful run', async () => {
     await withButtonLoading(button(), texts, async () => {})
 

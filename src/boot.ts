@@ -22,13 +22,15 @@ import type { Payload, PayloadReadResult } from './utils/payload'
 
 // Enter routes through the button rather than calling the handler directly, so
 // it inherits every guard a click already gets - including the in-flight check
-// in withButtonLoading.
+// in withButtonLoading. Auto-repeat is ignored: a key still held when the run
+// finishes would otherwise submit the now-empty field, replacing the result
+// with a "please enter a password" error.
 const submitOnEnter = (
   input: HTMLInputElement,
   button: HTMLButtonElement,
 ): void => {
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && !event.repeat) {
       button.click()
     }
   })
@@ -100,17 +102,21 @@ export const boot = (
       downloadLink,
     } = getEncryptPageElements()
 
-    const { handleEncrypt, handleFilesSelected, handleFormEdited } =
-      createEncryptHandler({
-        fileInput,
-        textInput,
-        passwordInput,
-        selectedFilesList,
-        downloadLinkContainer,
-        downloadLink,
-        encryptButton,
-        getSelfHtml: () => getSelfHtml(snapshot),
-      })
+    const {
+      handleEncrypt,
+      handleFilesSelected,
+      handleFoldersRejected,
+      handleFormEdited,
+    } = createEncryptHandler({
+      fileInput,
+      textInput,
+      passwordInput,
+      selectedFilesList,
+      downloadLinkContainer,
+      downloadLink,
+      encryptButton,
+      getSelfHtml: () => getSelfHtml(snapshot),
+    })
 
     encryptButton.addEventListener('click', handleEncrypt)
     submitOnEnter(passwordInput, encryptButton)
@@ -118,31 +124,40 @@ export const boot = (
     passwordInput.addEventListener('input', handleFormEdited)
 
     fileInput.addEventListener('change', handleFilesSelected)
-    bindDropzone(getRequiredElement('dropzone'), fileInput)
+    bindDropzone(
+      getRequiredElement('dropzone'),
+      fileInput,
+      handleFoldersRejected,
+    )
     bindPasswordStrengthHint(passwordInput)
     bindPasswordToggle(
       passwordInput,
       getRequiredElement<HTMLButtonElement>('passwordToggle'),
     )
 
-    // Both footer links only make sense in a generated file: "back to decrypt"
-    // needs a payload to return to, and an empty copy of a document that is
-    // already empty is the document itself.
+    // Offered on the hosted page too, not just in a generated file: there the
+    // copy is the page itself, but a phone browser has no "save as HTML" that
+    // yields a working file, so this link is the only way to take the tool
+    // offline from the app.
     const downloadAppLink =
       getRequiredElement<HTMLAnchorElement>('downloadAppLink')
-    if (payloadResult.kind !== 'none') {
-      downloadAppLink.hidden = false
-      downloadAppLink.addEventListener('click', async (event) => {
-        event.preventDefault()
-        const html = await getSelfHtmlOrShowError(
-          getSelfHtml(snapshot),
-          'Could not build an empty copy of the tool. See console for details',
-        )
-        if (html !== null) {
-          initiateDownload(html, 'SelfDecrypt-empty.html')
-        }
-      })
+    if (payloadResult.kind === 'none') {
+      // "Empty" only means something next to a vault; with nothing encrypted
+      // on the page, say what the copy is for instead.
+      downloadAppLink.textContent = 'Save this tool for offline use'
     }
+    downloadAppLink.addEventListener('click', async (event) => {
+      event.preventDefault()
+      const html = await getSelfHtmlOrShowError(
+        getSelfHtml(snapshot),
+        'Could not build a copy of the tool. See console for details',
+      )
+      if (html !== null) {
+        initiateDownload(html, 'SelfDecrypt-empty.html')
+      }
+    })
+
+    // "Back to decrypt" needs a payload to return to.
 
     const switchToDecrypt =
       getRequiredElement<HTMLAnchorElement>('switchToDecrypt')

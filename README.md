@@ -36,7 +36,7 @@ can still get to them from any borrowed browser with nothing but your password.
 ## How it works
 
 - **Fully client-side:** encryption happens entirely in your browser. The generated
-  `SelfDecrypt.html` embeds the ciphertext inline and makes **zero network requests**, decryption
+  `SelfDecrypt.html` embeds the ciphertext inline and makes **zero network requests**; decryption
   also runs entirely in the recipient's browser. Every generated file also carries a
   `Content-Security-Policy` whose `default-src` is `'none'`, so the browser enforces this rather
   than taking the code's word for it.
@@ -48,8 +48,8 @@ can still get to them from any borrowed browser with nothing but your password.
   encrypted container, so the page source leaks no metadata about the contents.
 - **Mode toggle and empty copy:** because each generated file is the whole app, a payload-bearing
   clone can switch to encrypt mode ("Encrypt a file instead") and back, and the encrypt UI offers a
-  "Save an empty copy of this tool" link that saves a payload-free `SelfDecrypt-empty.html` for
-  offline self-distribution.
+  "Save an empty copy of this tool" link ("Save this tool for offline use" on a page with no vault)
+  that saves a payload-free `SelfDecrypt-empty.html` for offline self-distribution.
 - **Format:** [age](https://age-encryption.org/) passphrase encryption, via the
   [`age-encryption`](https://www.npmjs.com/package/age-encryption) library
   ([typage](https://github.com/FiloSottile/typage)). age is a simple, modern encryption format with
@@ -73,8 +73,9 @@ can still get to them from any borrowed browser with nothing but your password.
    note and files back.
 
 Prefer the command line? The embedded ciphertext is a standard age file: pull the base64 payload
-out of the HTML and feed it to [`age --decrypt`](https://github.com/FiloSottile/age). The
-decrypted output is a small length-prefixed container holding the files and note.
+out of the HTML, base64-decode it, and feed the result to
+[`age --decrypt`](https://github.com/FiloSottile/age). The decrypted output is a small
+length-prefixed container holding the files and note.
 
 ## FAQ
 

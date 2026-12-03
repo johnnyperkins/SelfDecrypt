@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { encryptBytes } from '../services/encryptionService'
 import { capturePageState } from '../snapshot'
+import decryptTemplate from '../templates/decryptTemplate.html?raw'
 import encryptTemplate from '../templates/encryptTemplate.html?raw'
 import { mountTemplate } from '../testing/mountTemplate'
 import { decodeContainer } from '../utils/container'
@@ -160,6 +161,127 @@ describe('createEncryptHandler', () => {
 
     elements.selectedFilesList.querySelector('button')?.click()
     expect(elements.selectedFilesList.hidden).toBe(true)
+  })
+
+  it('encrypts the files as they stood at the click when one is removed mid-read', async () => {
+    encryptBytesMock.mockResolvedValue({
+      success: true,
+      value: new Uint8Array([1]),
+    })
+    const { elements, handleEncrypt, handleFilesSelected } = buildHandler()
+    const first = new File(['a'], 'a.txt')
+    let finishRead!: (buffer: ArrayBuffer) => void
+    const readSpy = vi.spyOn(first, 'arrayBuffer').mockReturnValue(
+      new Promise((resolve) => {
+        finishRead = resolve
+      }),
+    )
+    pickFiles(elements, handleFilesSelected, [
+      first,
+      new File(['b'], 'b.txt'),
+      new File(['c'], 'c.txt'),
+    ])
+    elements.passwordInput.value = 'pw'
+
+    const run = handleEncrypt()
+    await vi.waitFor(() => expect(readSpy).toHaveBeenCalled())
+    // Removing the entry being read shifts the live list under the loop; a
+    // loop over that list would skip b.txt.
+    elements.selectedFilesList.querySelector('button')!.click()
+    finishRead(new ArrayBuffer(1))
+    await run
+
+    const entries = decodeContainer(encryptBytesMock.mock.calls[0][0])
+    expect(entries.map((entry) => entry.name)).toEqual([
+      'a.txt',
+      'b.txt',
+      'c.txt',
+    ])
+  })
+
+  it('still dismisses an error that arrives after a mid-run edit', async () => {
+    const { elements, handleEncrypt, handleFilesSelected, handleFormEdited } =
+      buildHandler()
+    const file = new File(['a'], 'a.txt')
+    let failRead!: (reason: Error) => void
+    const readSpy = vi.spyOn(file, 'arrayBuffer').mockReturnValue(
+      new Promise((_, reject) => {
+        failRead = reject
+      }),
+    )
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    pickFiles(elements, handleFilesSelected, [file])
+    elements.passwordInput.value = 'pw'
+
+    const run = handleEncrypt()
+    await vi.waitFor(() => expect(readSpy).toHaveBeenCalled())
+    handleFormEdited()
+    failRead(new Error('file vanished'))
+    await run
+
+    const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
+    expect(error.hidden).toBe(false)
+    handleFormEdited()
+    expect(error.hidden).toBe(true)
+  })
+
+  it('explains a rejected folder, and drops the explanation on the next edit', () => {
+    const { handleFoldersRejected, handleFormEdited } = buildHandler()
+    const error = getRequiredElement<HTMLParagraphElement>('errorMessage')
+
+    handleFoldersRejected(['photos'])
+    expect(error.hidden).toBe(false)
+    expect(error.textContent).toMatch(/^"photos" is a folder/)
+
+    handleFormEdited()
+    expect(error.hidden).toBe(true)
+
+    handleFoldersRejected(['photos', 'docs'])
+    expect(error.textContent).toMatch(/^"photos", "docs" are folders/)
+  })
+
+  it('keeps a late read failure off the form that replaced the encrypt UI', async () => {
+    const { elements, handleEncrypt, handleFilesSelected } = buildHandler()
+    const file = new File(['a'], 'a.txt')
+    let failRead!: (reason: Error) => void
+    const readSpy = vi.spyOn(file, 'arrayBuffer').mockReturnValue(
+      new Promise((_, reject) => {
+        failRead = reject
+      }),
+    )
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    pickFiles(elements, handleFilesSelected, [file])
+    elements.passwordInput.value = 'pw'
+
+    const run = handleEncrypt()
+    await vi.waitFor(() => expect(readSpy).toHaveBeenCalled())
+    // A mode swap re-renders #app: #errorMessage now belongs to the decrypt
+    // form.
+    mountTemplate(decryptTemplate)
+    failRead(new Error('file vanished'))
+    await run
+
+    expect(getRequiredElement('errorMessage').hidden).toBe(true)
+  })
+
+  it('keeps a late encryption failure off the form that replaced the encrypt UI', async () => {
+    let finish!: (result: { success: false }) => void
+    encryptBytesMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const { elements, handleEncrypt } = buildHandler()
+    elements.textInput.value = 'note'
+    elements.passwordInput.value = 'pw'
+
+    const run = handleEncrypt()
+    await vi.waitFor(() => expect(encryptBytesMock).toHaveBeenCalled())
+    mountTemplate(decryptTemplate)
+    finish({ success: false })
+    await run
+
+    expect(getRequiredElement('errorMessage').hidden).toBe(true)
   })
 
   it('encrypts a text-only vault', async () => {

@@ -47,13 +47,54 @@ const ensureDocumentDragHooks = (): void => {
   document.addEventListener('drop', () => clearActiveZone?.())
 }
 
+// A dropped folder shows up in `files` as a File like any other, but one the
+// browser refuses to read - so it would sit in the list looking fine and only
+// fail at encrypt time, with an error about a file having moved. The entry API
+// is the one place a drop says what is a directory, and only while the drop
+// event is being dispatched, so the split happens here.
+const splitDrop = (
+  transfer: DataTransfer,
+): { files: FileList; folders: string[] } => {
+  const folders: string[] = []
+  const kept: File[] = []
+  // `items` is absent on some synthetic transfers; without it everything in
+  // `files` is taken at face value, as before.
+  for (const item of Array.from(transfer.items ?? [])) {
+    if (item.kind !== 'file') {
+      continue
+    }
+    const entry = item.webkitGetAsEntry?.()
+    if (entry?.isDirectory) {
+      folders.push(entry.name)
+      continue
+    }
+    const file = item.getAsFile()
+    if (file) {
+      kept.push(file)
+    }
+  }
+  if (folders.length === 0) {
+    return { files: transfer.files, folders }
+  }
+
+  // A FileList cannot be filtered in place; a fresh DataTransfer is the only
+  // way to build one.
+  const filtered = new DataTransfer()
+  for (const file of kept) {
+    filtered.items.add(file)
+  }
+  return { files: filtered.files, folders }
+}
+
 // Turns the file input's container into a drop target. The native input still
 // handles click-to-browse (it covers the whole zone, invisible); drops are
 // funnelled through the input's own change event so dropped files follow the
-// exact path picked files do - accumulation, dedupe, list render.
+// exact path picked files do - accumulation, dedupe, list render. Folders
+// cannot take that path (see splitDrop); their names go to onFoldersRejected.
 export const bindDropzone = (
   zone: HTMLElement,
   fileInput: HTMLInputElement,
+  onFoldersRejected: (names: string[]) => void = () => {},
 ): void => {
   // dragenter/dragleave fire for every child crossed; counting keeps the
   // highlight from flickering off while the drag is still inside the zone.
@@ -96,10 +137,18 @@ export const bindDropzone = (
   zone.addEventListener('drop', (event) => {
     event.preventDefault()
     clear()
-    const files = event.dataTransfer?.files
-    if (files && files.length > 0) {
+    if (!event.dataTransfer) {
+      return
+    }
+    const { files, folders } = splitDrop(event.dataTransfer)
+    if (files.length > 0) {
       fileInput.files = files
       fileInput.dispatchEvent(new Event('change'))
+    }
+    // After the change event: adding files counts as a form edit and clears
+    // the current error, which must not be this one.
+    if (folders.length > 0) {
+      onFoldersRejected(folders)
     }
   })
 }

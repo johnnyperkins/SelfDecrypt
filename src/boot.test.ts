@@ -55,13 +55,12 @@ describe('boot', () => {
     )
   })
 
-  it('renders the encrypt UI with no footer links when there is no payload', () => {
+  it('renders the encrypt UI with no way back to decrypt when there is no payload', () => {
     boot({ kind: 'none' }, SNAPSHOT)
 
     expect(queryId('encryptButton')).not.toBeNull()
     expect(queryId('decryptButton')).toBeNull()
     expect(queryId<HTMLAnchorElement>('switchToDecrypt')?.hidden).toBe(true)
-    expect(queryId<HTMLAnchorElement>('downloadAppLink')?.hidden).toBe(true)
   })
 
   it('renders the encrypt UI with a persistent error on a corrupt payload', () => {
@@ -181,7 +180,64 @@ describe('boot', () => {
     expect(decryptBytesMock).toHaveBeenCalledTimes(1)
   })
 
-  it('downloads an empty copy (payload-free) from a clone, and hides the link otherwise', async () => {
+  it('ignores auto-repeated Enter, so a held key cannot resubmit the cleared field', () => {
+    boot({ kind: 'present', payload }, SNAPSHOT)
+
+    const button = queryId<HTMLButtonElement>('decryptButton')!
+    const input = queryId<HTMLInputElement>('decryptPassword')!
+    input.value = 'pw'
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', repeat: true }),
+    )
+
+    // A submit disables the button synchronously, before any await.
+    expect(button.disabled).toBe(false)
+  })
+
+  it('offers the empty copy on a payload-free page too - the only offline route on a phone', async () => {
+    vi.stubEnv('DEV', false)
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+
+    boot({ kind: 'none' }, SNAPSHOT)
+
+    const downloadAppLink = queryId<HTMLAnchorElement>('downloadAppLink')!
+    expect(downloadAppLink.hidden).toBe(false)
+    // Nothing is encrypted here, so "empty copy" would have no contrast.
+    expect(downloadAppLink.textContent).toBe('Save this tool for offline use')
+    downloadAppLink.dispatchEvent(new Event('click'))
+    await yieldToPaint()
+
+    expect(clickSpy).toHaveBeenCalled()
+  })
+
+  it('names a dropped folder instead of listing it as a file', () => {
+    boot({ kind: 'none' }, SNAPSHOT)
+
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(drop, 'dataTransfer', {
+      value: {
+        files: [new File([], 'photos')],
+        items: [
+          {
+            kind: 'file',
+            webkitGetAsEntry: () => ({ isDirectory: true, name: 'photos' }),
+            getAsFile: () => new File([], 'photos'),
+          },
+        ],
+        types: ['Files'],
+        dropEffect: '',
+      },
+    })
+    queryId('dropzone')!.dispatchEvent(drop)
+
+    expect(queryId<HTMLUListElement>('selectedFilesList')!.hidden).toBe(true)
+    const error = queryId<HTMLParagraphElement>('errorMessage')!
+    expect(error.hidden).toBe(false)
+    expect(error.textContent).toMatch(/"photos" is a folder/)
+  })
+
+  it('downloads an empty copy (payload-free) from a clone', async () => {
     // Force the production branch of getSelfHtml so it returns the snapshot
     // instead of fetching /__self.html from the dev middleware.
     vi.stubEnv('DEV', false)
@@ -197,6 +253,7 @@ describe('boot', () => {
 
     const downloadAppLink = queryId<HTMLAnchorElement>('downloadAppLink')
     expect(downloadAppLink?.hidden).toBe(false)
+    expect(downloadAppLink?.textContent).toBe('Save an empty copy of this tool')
 
     downloadAppLink!.dispatchEvent(new Event('click'))
     await yieldToPaint()

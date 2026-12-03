@@ -111,6 +111,14 @@ export const createDecryptHandler =
           decryptPassword,
         )
 
+        // The user may have switched to encrypt mode while this ran. The
+        // messages are looked up by id, so carrying on would report this
+        // decrypt on the encrypt form and fire a download nobody is waiting
+        // for.
+        if (!decryptResults.isConnected) {
+          return
+        }
+
         if (!decryptResult.success) {
           showError(DECRYPTION_FAILED_MESSAGE)
           return

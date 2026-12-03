@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { decryptBytes } from '../services/encryptionService'
 import decryptTemplate from '../templates/decryptTemplate.html?raw'
+import encryptTemplate from '../templates/encryptTemplate.html?raw'
 import { mountTemplate } from '../testing/mountTemplate'
 import { type ContainerEntry, encodeContainer } from '../utils/container'
 import { getDecryptPageElements, getRequiredElement } from '../utils/dom'
@@ -171,6 +172,34 @@ describe('createDecryptHandler', () => {
 
     const status = getRequiredElement<HTMLParagraphElement>('statusMessage')
     expect(status.textContent).toMatch(/download started/i)
+  })
+
+  it('reports nothing and downloads nothing once the decrypt UI is swapped away mid-run', async () => {
+    let finish!: (result: Awaited<ReturnType<typeof decryptBytes>>) => void
+    decryptBytesMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+    const { decryptPasswordInput, handler } = buildHandler()
+    decryptPasswordInput.value = 'pw'
+
+    const run = handler()
+    await vi.waitFor(() => expect(decryptBytesMock).toHaveBeenCalled())
+    // A mode swap re-renders #app: the message ids now belong to the encrypt
+    // form, which is where a late showStatus would land.
+    mountTemplate(encryptTemplate)
+    finish({
+      success: true,
+      value: encodeContainer([
+        { type: 'file', name: 'only.txt', data: textBytes('x') },
+      ]),
+    })
+    await run
+
+    expect(clickSpy).not.toHaveBeenCalled()
+    expect(getRequiredElement('statusMessage').hidden).toBe(true)
   })
 
   it('renders text and files together for a mixed vault', async () => {

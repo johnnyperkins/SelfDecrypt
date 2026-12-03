@@ -11,6 +11,7 @@ import {
   encryptToSelfHtml,
   expectCleanArtifact,
   fillEncryptForm,
+  saveDownloadAs,
   saveGeneratedVault,
   textFile,
 } from './helpers'
@@ -279,6 +280,22 @@ test('files dropped on the dropzone enter the vault like picked ones', async ({
   const items = page.locator('#selectedFilesList li')
   await expect(items).toHaveCount(1)
   await expect(items.first()).toContainText('dropped.txt')
+})
+
+test('the hosted page saves a working offline copy of itself', async ({
+  page,
+}) => {
+  await page.goto('/')
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 60_000 })
+  await page.click('#downloadAppLink')
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('SelfDecrypt-empty.html')
+
+  const savedPath = await saveDownloadAs(download, 'SelfDecrypt-empty.html')
+  await page.goto(`file://${savedPath}`)
+  await expect(page.locator('#encryptButton')).toBeVisible()
+  await expect(page.locator('#decryptButton')).toHaveCount(0)
 })
 
 test('the peek button reveals and re-hides the passphrase', async ({

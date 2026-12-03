@@ -39,6 +39,9 @@
 body {
   margin: 0;
   min-height: 100vh;
+  /* Where supported: 100vh is the toolbar-retracted height on mobile, which
+     leaves a centered card scrolling by the height of the URL bar. */
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -690,10 +693,12 @@ textarea,
   transition: opacity 0.15s ease, border-color 0.15s ease;
 }
 
-.app-footer a:hover {
-  opacity: 1;
-  text-shadow: 0 0 8px var(--accent-dim);
-  border-bottom-color: var(--accent-dim);
+@media (hover: hover) {
+  .app-footer a:hover {
+    opacity: 1;
+    text-shadow: 0 0 8px var(--accent-dim);
+    border-bottom-color: var(--accent-dim);
+  }
 }
 
 .repo-link {

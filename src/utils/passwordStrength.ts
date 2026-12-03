@@ -20,7 +20,7 @@ export const STRENGTH_MESSAGES: Record<StrengthLevel, string> = {
 
 // Everything non-alphanumeric - punctuation, spaces, anything outside ASCII -
 // counts once at a conservative size rather than guessing at the real alphabet.
-const CHARSET_SIZE = (password: string): number =>
+const charsetSize = (password: string): number =>
   (/[a-z]/.test(password) ? 26 : 0) +
   (/[A-Z]/.test(password) ? 26 : 0) +
   (/[0-9]/.test(password) ? 10 : 0) +
@@ -37,7 +37,7 @@ const STRONG_BITS = 100
 
 export const assessPassword = (password: string): StrengthLevel => {
   const bits =
-    password === '' ? 0 : password.length * Math.log2(CHARSET_SIZE(password))
+    password === '' ? 0 : password.length * Math.log2(charsetSize(password))
 
   if (bits < FAIR_BITS) {
     return 'weak'
